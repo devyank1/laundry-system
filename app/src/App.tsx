@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState, type CSSProperties } from "react";
 import { ControlPanel } from "./ui/ControlPanel";
 import { ViolationsPanel } from "./ui/ViolationsPanel";
 import { CatalogManager } from "./ui/CatalogManager";
-import { NotificationsButton, ThemeToggle, UserMenu, type Notice } from "./ui/UserArea";
+import { NotificationsButton, SupportButton, ThemeToggle, UserMenu, type Notice } from "./ui/UserArea";
 import { AdminPanel } from "./ui/AdminPanel";
 import { CompanyPanel } from "./ui/CompanyPanel";
 import { MyDataPanel } from "./ui/MyDataPanel";
@@ -164,6 +164,7 @@ export function App() {
             </button>
           )}
           <span className="topbar-sep" aria-hidden="true" />
+          <SupportButton />
           <ThemeToggle />
           <NotificationsButton notices={notices} />
           <UserMenu

@@ -193,6 +193,23 @@ export function UserMenu({ name, subtitle, photoPath, onProjects, onSignOut }: U
   );
 }
 
+const SUPPORT_WHATSAPP = "5517991781530";
+
+/** Suporte: abre conversa no WhatsApp em nova aba. */
+export function SupportButton() {
+  const open = () => window.open(`https://wa.me/${SUPPORT_WHATSAPP}`, "_blank", "noopener,noreferrer");
+  return (
+    <button type="button" className="topbar-icon-btn support-btn" onClick={open}
+      aria-label="Suporte pelo WhatsApp" title="Suporte pelo WhatsApp">
+      <svg className="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.3z" />
+        <path d="M9 8.6c0 3.3 3.1 6.4 6.4 6.4l1.2-1.5-2-1-1 .9c-1.2-.5-2.3-1.6-2.8-2.8l.9-1-1-2z" />
+      </svg>
+    </button>
+  );
+}
+
 const THEME_KEY = "lavanderia.tema";
 type Theme = "light" | "dark";
 const currentTheme = (): Theme => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
