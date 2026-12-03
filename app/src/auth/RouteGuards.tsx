@@ -3,7 +3,7 @@ import { Navigate } from "react-router";
 import { useAuth } from "./useAuth";
 import { useSessionGuard } from "./useSessionGuard";
 import { ForbiddenPage } from "../ui/ErrorPages";
-import { CompleteRegistrationPage } from "../ui/CompleteRegistrationPage";
+import { BasicDataPage, CompleteRegistrationPage } from "../ui/CompleteRegistrationPage";
 import { MfaPage } from "../ui/MfaPage";
 import type { Role } from "./types";
 
@@ -44,6 +44,9 @@ export function RequireMfa({ children }: { children: ReactNode }) {
 // Conta de empresa sem cadastro completo só vê a tela de cadastro.
 export function RequireRegistration({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
-  if (profile?.role === "empresa" && !profile.registrationComplete) return <CompleteRegistrationPage />;
+  if (!profile) return <>{children}</>;
+  if (!profile.registrationComplete) return <CompleteRegistrationPage />;
+  // null = carregado e sem data (cadastro antigo); undefined = não carregado.
+  if (profile.birthDate === null) return <BasicDataPage />;
   return <>{children}</>;
 }

@@ -34,6 +34,7 @@ import { usePlantSync } from "./plantLink";
 import { useAuth } from "./auth/useAuth";
 import { RequireRole } from "./auth/RouteGuards";
 import { loadMyData } from "./profile/registration";
+import { accountSubtitle } from "./profile/basicData";
 import "./App.css";
 
 const PLAN_ZOOMS = [1, 1.5, 2, 3];
@@ -142,7 +143,7 @@ export function App() {
               Clientes
             </button>
           )}
-          {isEmpresa && (
+          {(isEmpresa || isAdmin) && (
             <button type="button" title="Seu telefone, cargo e foto" onClick={() => setShowMyData(true)}>
               Meus dados
             </button>
@@ -169,7 +170,7 @@ export function App() {
           <NotificationsButton notices={notices} />
           <UserMenu
             name={profile?.fullName?.trim() || "Minha conta"}
-            subtitle={isAdmin ? "Administrador" : account.jobTitle || "Minha conta"}
+            subtitle={accountSubtitle({ jobTitle: account.jobTitle ?? profile?.jobTitle ?? null, companyName: profile?.companyName ?? null, isAdmin })}
             photoPath={account.photoPath}
             onProjects={isEmpresa ? () => setShowClients(true) : undefined}
             onSignOut={() => void signOut()}
@@ -200,8 +201,8 @@ export function App() {
         </RequireRole>
       )}
 
-      {isEmpresa && showMyData && (
-        <RequireRole roles={["empresa"]}>
+      {(isEmpresa || isAdmin) && showMyData && (
+        <RequireRole roles={["empresa", "admin"]}>
           <MyDataPanel onClose={() => setShowMyData(false)} />
         </RequireRole>
       )}

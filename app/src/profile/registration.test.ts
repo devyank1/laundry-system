@@ -7,7 +7,7 @@ vi.mock("../lib/supabaseClient", () => ({
 
 import { completeRegistration, loadMyData, updateMyContact } from "./registration";
 
-const input = { fullName: "Ana Lima", cpf: "529.982.247-25", phone: "(11) 98765-4321", jobTitle: "Vendedora", photoPath: "u1/photo" };
+const input = { fullName: "Ana Lima", cpf: "529.982.247-25", phone: "(11) 98765-4321", jobTitle: "Vendedora", photoPath: "u1/photo", birthDate: "1990-05-10" };
 
 beforeEach(() => mocks.rpc.mockReset());
 
@@ -21,6 +21,7 @@ describe("completeRegistration", () => {
       p_phone: "11987654321",
       p_job_title: "Vendedora",
       p_photo_path: "u1/photo",
+      p_birth_date: "1990-05-10",
     });
   });
 

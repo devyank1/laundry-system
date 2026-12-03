@@ -32,13 +32,13 @@ set local role authenticated;
 
 -- vendedor 1 completa o cadastro
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000c1","session_id":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}';
-select throws_ok($$ select complete_registration('Ana Lima', '529.982.247-25', '(11) 98765-4321', 'Vendedora', '00000000-0000-0000-0000-0000000000c1/photo') $$, '22023', 'missing_field', 'cadastro exige a foto enviada de verdade');
+select throws_ok($$ select complete_registration('Ana Lima', '529.982.247-25', '(11) 98765-4321', 'Vendedora', '00000000-0000-0000-0000-0000000000c1/photo', '1990-05-10') $$, '22023', 'missing_field', 'cadastro exige a foto enviada de verdade');
 reset role;
 insert into storage.objects (bucket_id, name) values
   ('profile-photos', '00000000-0000-0000-0000-0000000000c1/photo'),
   ('profile-photos', '00000000-0000-0000-0000-0000000000f1/photo');
 set local role authenticated;
-select lives_ok($$ select complete_registration('Ana Lima', '529.982.247-25', '(11) 98765-4321', 'Vendedora', '00000000-0000-0000-0000-0000000000c1/photo') $$, 'vendedor completa o cadastro');
+select lives_ok($$ select complete_registration('Ana Lima', '529.982.247-25', '(11) 98765-4321', 'Vendedora', '00000000-0000-0000-0000-0000000000c1/photo', '1990-05-10') $$, 'vendedor completa o cadastro');
 select results_eq(
   $$ select cpf, phone, registration_completed_at is not null from profiles where id = '00000000-0000-0000-0000-0000000000c1' $$,
   $$ values ('52998224725'::text, '11987654321'::text, true) $$,
@@ -48,11 +48,11 @@ select is((select count(*)::int from profiles), 1, 'vendedor não lê perfil de 
 
 -- validações
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f1","session_id":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}';
-select throws_ok($$ select complete_registration('Bia', '52998224726', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo') $$, '22023', 'invalid_cpf', 'CPF inválido é recusado');
-select throws_ok($$ select complete_registration('Bia', '111.444.777-35', '123', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo') $$, '22023', 'invalid_phone', 'telefone inválido é recusado');
-select throws_ok($$ select complete_registration('  ', '111.444.777-35', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo') $$, '22023', 'missing_field', 'nome vazio é recusado');
-select is(complete_registration('Bia Souza', '529.982.247-25', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo'), 'cpf_taken', 'CPF de conta ativa não pode ser repetido');
-select is(complete_registration('Bia Souza', '111.444.777-35', '(11) 98765-4321', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo'), 'phone_taken', 'telefone de conta ativa não pode ser repetido');
+select throws_ok($$ select complete_registration('Bia', '52998224726', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo', '1990-05-10') $$, '22023', 'invalid_cpf', 'CPF inválido é recusado');
+select throws_ok($$ select complete_registration('Bia', '111.444.777-35', '123', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo', '1990-05-10') $$, '22023', 'invalid_phone', 'telefone inválido é recusado');
+select throws_ok($$ select complete_registration('  ', '111.444.777-35', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo', '1990-05-10') $$, '22023', 'missing_field', 'nome vazio é recusado');
+select is(complete_registration('Bia Souza', '529.982.247-25', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo', '1990-05-10'), 'cpf_taken', 'CPF de conta ativa não pode ser repetido');
+select is(complete_registration('Bia Souza', '111.444.777-35', '(11) 98765-4321', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo', '1990-05-10'), 'phone_taken', 'telefone de conta ativa não pode ser repetido');
 reset role;
 select ok(
   (select count(*) from admin_actions_log where action = 'registration_duplicate_rejected'
@@ -68,14 +68,14 @@ reset role;
 update profiles set active = false where id = '00000000-0000-0000-0000-0000000000c1';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f1","session_id":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}';
-select lives_ok($$ select complete_registration('Bia Souza', '529.982.247-25', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo') $$, 'CPF de conta revogada fica livre');
+select lives_ok($$ select complete_registration('Bia Souza', '529.982.247-25', '11912345678', 'Vendedora', '00000000-0000-0000-0000-0000000000f1/photo', '1990-05-10') $$, 'CPF de conta revogada fica livre');
 reset role;
 update profiles set active = true, cpf = '11144477735' where id = '00000000-0000-0000-0000-0000000000c1';
 set local role authenticated;
 
--- admin não usa o cadastro de equipe
+-- admin também preenche os dados básicos
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000d1","session_id":"00000000-0000-0000-0000-0000000000d1","aal":"aal2","role":"authenticated"}';
-select throws_ok($$ select complete_registration('Cli', '111.444.777-35', '11912345678', 'X', 'x/photo') $$, '42501', null, 'admin não usa o cadastro de equipe');
+select throws_ok($$ select complete_registration('Cli', '111.444.777-35', '11912345678', 'X', 'x/photo', '1990-05-10') $$, '22023', 'missing_field', 'admin também usa o cadastro (aqui falta a foto)');
 
 -- vendedor edita contato; nome/CPF intocados; auditoria sem o valor
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f1","session_id":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}';

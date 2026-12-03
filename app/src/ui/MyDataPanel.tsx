@@ -3,6 +3,8 @@ import { useAuth } from "../auth/useAuth";
 import { formatCpf, formatPhone, isValidPhone } from "../lib/cpf";
 import { photoProblem, photoUrl, shrinkPhoto, uploadMyPhoto } from "../profile/photos";
 import { loadMyData, updateMyContact, type MyData } from "../profile/registration";
+import { ageFrom } from "../profile/basicData";
+import { JobTitleField } from "./JobTitleField";
 
 // "Meus dados": a pessoa troca telefone, cargo e foto. Nome e CPF só o admin
 // corrige (o servidor também não deixa: update_my_contact não mexe neles).
@@ -94,17 +96,26 @@ export function MyDataPanel({ onClose }: { onClose?: () => void }) {
             <dd>{data.fullName}</dd>
             <dt>CPF</dt>
             <dd>{formatCpf(data.cpf ?? "")}</dd>
+            {ageFrom(data.birthDate) !== null && (
+              <>
+                <dt>Idade</dt>
+                <dd>{ageFrom(data.birthDate)} anos</dd>
+              </>
+            )}
+            {profile?.companyName && (
+              <>
+                <dt>Empresa</dt>
+                <dd>{profile.companyName}</dd>
+              </>
+            )}
           </dl>
-          <p>Para corrigir nome ou CPF, fale com o administrador.</p>
+          <p>Para corrigir nome, CPF ou data de nascimento, fale com o administrador.</p>
           <form onSubmit={onSubmit} noValidate>
             <label>
               Telefone (com DDD)
               <input type="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} />
             </label>
-            <label>
-              Cargo
-              <input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
-            </label>
+            <JobTitleField value={jobTitle} onChange={setJobTitle} />
             <label>
               Trocar foto
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
