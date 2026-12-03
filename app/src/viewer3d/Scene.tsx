@@ -12,7 +12,7 @@ import {
   TOTEM_SIZE_MM,
 } from "../engine/constants";
 import type { Layout, PlacedMachine } from "../engine/types";
-import { drywallFrame, fitSize, machineForwardOffset, rectCenter, roomWalls, wallYaw, type DrywallFrame } from "./placement";
+import { drywallFrame, fitSize, machineForwardOffset, rectCenter, roomWalls, sideWallHidden, wallYaw, type DrywallFrame } from "./placement";
 import { PLAN_COLORS } from "../viewer2d/planTheme";
 import { Chair } from "./models/Chair";
 import { FitBox } from "./models/FitBox";
@@ -372,6 +372,25 @@ function Prewarmed({ visible, children }: { visible: boolean; children: ReactNod
   );
 }
 
+// Parede lateral que some quando a câmera está do lado de fora dela (ver
+// sideWallHidden). Fora do lote geral: ligar/desligar não refaz a loja toda.
+function SideWall({ side, roomW, children }: { side: "left" | "right"; roomW: number; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useFrame(({ camera, gl }) => {
+    const group = ref.current;
+    if (!group) return;
+    const visible = !sideWallHidden(side, camera.position.x, roomW);
+    if (group.visible === visible) return;
+    group.visible = visible;
+    gl.shadowMap.needsUpdate = true; // sombras estáticas: a parede saiu/voltou
+  });
+  return (
+    <group ref={ref} userData={{ noBatch: true }}>
+      <StaticBatch>{children}</StaticBatch>
+    </group>
+  );
+}
+
 // Ao sair de "never" pra "demand" nada pede o 1º quadro: este componente pede.
 function FirstFrame() {
   const frameloop = useThree((s) => s.frameloop);
@@ -474,18 +493,22 @@ export function Scene({
           />
         )}
         {walls.left && (
-          <Box
-            position={[-ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
-            size={[ROOM_WALL_THICKNESS, roomH, roomD]}
-            color={PLAN_COLORS.wall}
-          />
+          <SideWall side="left" roomW={roomW}>
+            <Box
+              position={[-ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
+              size={[ROOM_WALL_THICKNESS, roomH, roomD]}
+              color={PLAN_COLORS.wall}
+            />
+          </SideWall>
         )}
         {walls.right && (
-          <Box
-            position={[roomW + ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
-            size={[ROOM_WALL_THICKNESS, roomH, roomD]}
-            color={PLAN_COLORS.wall}
-          />
+          <SideWall side="right" roomW={roomW}>
+            <Box
+              position={[roomW + ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
+              size={[ROOM_WALL_THICKNESS, roomH, roomD]}
+              color={PLAN_COLORS.wall}
+            />
+          </SideWall>
         )}
 
         {/* Fileira na parede lateral: a área técnica encosta na fachada (que

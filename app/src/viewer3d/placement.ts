@@ -134,6 +134,12 @@ export function roomWalls(layout: Pick<Layout, "orientation" | "machineWall">): 
   return { back: true, left: layout.machineWall !== "left", right: layout.machineWall !== "right" };
 }
 
+// Olhando a loja por fora de uma parede lateral, ela some pra deixar ver o
+// interior (a esquerda fica em x=0 e a direita em x=roomW, em metros).
+export function sideWallHidden(side: "left" | "right", cameraX: number, roomW: number): boolean {
+  return side === "left" ? cameraX < 0 : cameraX > roomW;
+}
+
 export function drywallFrame(layout: Layout): DrywallFrame {
   const roomW = M(layout.roomWidthMm);
   if (layout.orientation !== "side") {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout } from "../engine/layout";
 import type { CatalogMachine, ProjectState } from "../engine/types";
-import { drywallFrame, fitSize, logoPlacement, machineForwardOffset, roomWalls, wallYaw } from "./placement";
+import { drywallFrame, fitSize, logoPlacement, machineForwardOffset, roomWalls, sideWallHidden, wallYaw } from "./placement";
 
 const catalog: CatalogMachine[] = [
   { id: "sq-stack", brand: "Speed Queen", model: "Stack", type: "stack", widthMm: 683, depthMm: 794, heightMm: 1986 },
@@ -178,5 +178,21 @@ describe("logoPlacement", () => {
     // vão de 0,304m − 2×0,08 < 0,15m
     const layout = computeLayout({ ...base, ceilingHeightMm: 2290 }, catalog).layout!;
     expect(logoPlacement(layout, 1)).toBeNull();
+  });
+});
+
+describe("sideWallHidden (parede lateral some quando a câmera olha por fora dela)", () => {
+  const roomW = 5;
+  it("câmera à esquerda da sala esconde só a parede esquerda", () => {
+    expect(sideWallHidden("left", -2, roomW)).toBe(true);
+    expect(sideWallHidden("right", -2, roomW)).toBe(false);
+  });
+  it("câmera à direita da sala esconde só a parede direita", () => {
+    expect(sideWallHidden("right", 7, roomW)).toBe(true);
+    expect(sideWallHidden("left", 7, roomW)).toBe(false);
+  });
+  it("câmera de frente (entre as paredes) mostra as duas", () => {
+    expect(sideWallHidden("left", 2.5, roomW)).toBe(false);
+    expect(sideWallHidden("right", 2.5, roomW)).toBe(false);
   });
 });
