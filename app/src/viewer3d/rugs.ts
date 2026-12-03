@@ -2,6 +2,7 @@ import type { Layout } from "../engine/types";
 import { facadeDims } from "./facade";
 import { DRYWALL_THICKNESS_MM } from "../engine/constants";
 import { drywallFrame } from "./placement";
+import { storefrontFrame } from "./storefrontFrame";
 
 // Tapetes, dispensers e lixeira fixos de qualquer loja (não dependem do modo
 // inauguração). Metros
@@ -39,13 +40,11 @@ export interface StoreFixtures {
 }
 
 export function placeStoreFixtures(layout: Layout): StoreFixtures {
-  const f = facadeDims(layout);
-  const entranceRug: RugPlacement = {
-    x: (f.door.x0 + f.door.x1) / 2,
-    z: f.glassZ - ENTRANCE_RUG_GAP - ENTRANCE_RUG.depth / 2,
-    yaw: 0,
-    ...ENTRANCE_RUG,
-  };
+  // Tapete na frente da porta, do lado de dentro (vitrine lateral: girado).
+  const sf = storefrontFrame(layout);
+  const f = facadeDims(sf.local);
+  const [rugX, rugZ] = sf.toWorld((f.door.x0 + f.door.x1) / 2, f.glassZ - ENTRANCE_RUG_GAP - ENTRANCE_RUG.depth / 2);
+  const entranceRug: RugPlacement = { x: rugX, z: rugZ, yaw: sf.rotationY, ...ENTRANCE_RUG };
 
   const frame = drywallFrame(layout);
   const spans = layout.drywall.openings.map(frame.markerSpan);

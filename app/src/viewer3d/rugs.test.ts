@@ -102,3 +102,13 @@ describe.each([
   );
 });
 
+
+describe("tapete da entrada na vitrine lateral", () => {
+  it("vitrine à direita: tapete junto da parede direita, girado", () => {
+    const layout = computeLayout({ ...base, storefront: "right" }, catalog).layout!;
+    const rug = placeStoreFixtures(layout).entranceRug;
+    expect(rug.x).toBeGreaterThan(layout.roomWidthMm / 1000 - 1.5);
+    expect(rug.x).toBeLessThan(layout.roomWidthMm / 1000);
+    expect(Math.abs(rug.yaw)).toBeCloseTo(Math.PI / 2, 5);
+  });
+});

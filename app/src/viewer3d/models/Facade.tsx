@@ -42,7 +42,11 @@ function GlassPane({ x0, x1, y0, y1, z }: { x0: number; x1: number; y0: number; 
 // Porta de vidro da frente, dobradiça no perfil esquerdo, abrindo pra dentro.
 // Sensor de presença: abre sozinha quando alguém (a câmera na altura do olho,
 // como na "visão do cliente") chega perto, e fecha quando a pessoa se afasta.
-function FrontDoor({ dims }: { dims: FacadeDims }) {
+type Vec3 = [number, number, number];
+const identity = (p: Vec3) => p;
+
+// toLocal: posição da câmera no referencial da fachada (vitrine lateral = girada).
+function FrontDoor({ dims, toLocal = identity }: { dims: FacadeDims; toLocal?: (p: Vec3) => Vec3 }) {
   const leaf = useRef<Group>(null);
   const angle = useRef(0);
   const { door, glassZ } = dims;
@@ -50,7 +54,7 @@ function FrontDoor({ dims }: { dims: FacadeDims }) {
   const h = door.height - DOOR_LEAF_GAP;
 
   useFrame(({ camera, invalidate, gl }, delta) => {
-    const target = doorShouldOpen(dims, [camera.position.x, camera.position.y, camera.position.z])
+    const target = doorShouldOpen(dims, toLocal([camera.position.x, camera.position.y, camera.position.z]))
       ? DOOR_OPEN_ANGLE
       : 0;
     const step = DOOR_SPEED * Math.min(delta, 0.1);
@@ -156,8 +160,11 @@ export function Facade({
   signColor,
   logo,
   spotIntensity,
+  toLocal,
 }: {
   layout: Layout;
+  // Vitrine lateral: converte a câmera (mundo) pro referencial da fachada.
+  toLocal?: (p: Vec3) => Vec3;
   wallColor: string;
   signColor: string;
   logo?: SceneLogo | null;
@@ -245,7 +252,7 @@ export function Facade({
       >
         {profileMaterial}
       </Block>
-      <FrontDoor dims={d} />
+      <FrontDoor dims={d} toLocal={toLocal} />
 
       {/* Marquise: sai do pé do painel, passa da moldura, spots por baixo */}
       <Block

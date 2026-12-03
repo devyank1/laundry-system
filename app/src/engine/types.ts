@@ -63,6 +63,12 @@ export type TechAccessSide = "left" | "right";
 // "side": fileira girada 90°, contra uma parede lateral.
 export type LayoutOrientation = "back" | "side";
 
+// Onde fica a vitrine de vidro (a "frente" da loja, com a entrada):
+// "front" (padrão) = parede de baixo da planta; "left"/"right" = fileira de
+// vidro numa parede lateral, entrada no começo dela (junto da frente) e a
+// parede de baixo vira alvenaria.
+export type Storefront = "front" | "left" | "right";
+
 // Posição do mobiliário em orientation="side" (a fileira encosta numa parede
 // lateral da planta). "near" = no salão, em frente às máquinas (do mesmo lado
 // delas); "farTop"/"farBottom" = na parede oposta às máquinas, metade de cima
@@ -79,6 +85,8 @@ export interface ProjectState {
   orientation: LayoutOrientation;
   machines: MachineSelection[];
   doorEnabled: boolean;
+  /** vitrine de vidro (sem valor = "front") */
+  storefront?: Storefront;
   techAccessSide: TechAccessSide;
   furnitureEnabled: boolean;
   /** itens do mobiliário desligados (somem da planta, do 3D e das instalações) */
@@ -167,6 +175,11 @@ export interface Layout {
   // Sempre na fachada (parede de baixo da planta, y = roomDepthMm), nas duas
   // orientações: x/width são a posição real da porta nessa parede.
   frontDoor: Rect | null;
+  // Vitrine efetiva (lateral na mesma parede da fileira não vale: "front").
+  storefront: Storefront;
+  // Entrada na vitrine lateral: x = 0 (esquerda) ou roomWidthMm (direita),
+  // width 0, y/height = trecho da porta na parede. null na vitrine da frente.
+  sideEntrance: Rect | null;
   furniture: FurnitureLayout | null;
   acSuggestedBTU: number;
   // Área social (salão, sem a área técnica) — base do cálculo de BTU.

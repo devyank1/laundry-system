@@ -98,3 +98,26 @@ describe("computeElectricalPlan", () => {
     expect(p.lighting.ledStrip).toBeNull();
   });
 });
+
+describe("vitrine lateral: marquise, letreiro e interruptor vão pra lateral", () => {
+  it("vitrine à esquerda: 1c e letreiro do lado de fora da parede esquerda; interruptor ao lado da entrada", () => {
+    const p = plan({ storefront: "left" });
+    const marquise = p.lighting.luminaires.filter((l) => l.kind === "1c");
+    expect(marquise.length).toBeGreaterThan(0);
+    for (const l of marquise) expect(l.x).toBeLessThan(0);
+    const sign = p.lighting.devices.find((d) => d.label === "LETREIRO")!;
+    expect(sign.x).toBeLessThan(0);
+    expect(sign.wall).toBe("right");
+    const sw = p.lighting.devices.find((d) => d.kind === "interruptor")!;
+    expect(sw.x).toBe(0);
+    expect(sw.wall).toBe("left");
+  });
+
+  it("vitrine à direita: tudo do lado de fora da parede direita", () => {
+    const p = plan({ storefront: "right" });
+    const W = state.roomWidthMm;
+    for (const l of p.lighting.luminaires.filter((l) => l.kind === "1c")) expect(l.x).toBeGreaterThan(W);
+    expect(p.lighting.devices.find((d) => d.label === "LETREIRO")!.x).toBeGreaterThan(W);
+    expect(p.lighting.devices.find((d) => d.kind === "interruptor")!.x).toBe(W);
+  });
+});

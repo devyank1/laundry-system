@@ -20,6 +20,7 @@ import {
   COUNTER_DEPTH_MM,
   COUNTER_WIDTH_MM,
   DOOR_WIDTH_MM,
+  SIDE_ENTRANCE_CORNER_MM,
   DRYWALL_THICKNESS_MM,
   FURNITURE_CIRCULATION_GAP_MM,
   FURNITURE_MARGIN_MM,
@@ -45,6 +46,7 @@ import type {
   PlacedMachine,
   ProjectState,
   Rect,
+  Storefront,
   WallSide,
 } from "./types";
 
@@ -173,14 +175,16 @@ export function computeLayout(state: ProjectState, catalog: CatalogMachine[]): L
   const salonAreaM2 = (alongLengthMm / 1000) * (salonAcrossMm / 1000);
   const acSuggestedBTU = state.acOverrideBTU ?? suggestBTU(salonAreaM2, dryerCount);
 
-  const frontDoor = state.doorEnabled ? frontDoorRect(state, drywallAcross) : null;
+  const storefront = effectiveStorefront(state);
+  const frontDoor = state.doorEnabled && storefront === "front" ? frontDoorRect(state, drywallAcross) : null;
+  const sideEntrance = state.doorEnabled && storefront !== "front" ? sideEntranceRect(state, storefront) : null;
   const furniture = state.furnitureEnabled && FURNITURE_ITEMS.some((it) => isFurnitureOn(state, it))
     ? placeFurniture(
         state,
         drywallAcross,
         alongLengthMm,
         { start: startAlong, end: startAlong + rowWidth },
-        { techCorridor, frontDoor }
+        { techCorridor, frontDoor, sideEntrance }
       )
     : null;
 
@@ -192,6 +196,8 @@ export function computeLayout(state: ProjectState, catalog: CatalogMachine[]): L
     techCorridor,
     techDoor,
     frontDoor,
+    storefront,
+    sideEntrance,
     furniture,
     acSuggestedBTU,
     salonAreaM2,
@@ -241,6 +247,23 @@ export function computeLayout(state: ProjectState, catalog: CatalogMachine[]): L
 // roomDepthMm — um dos lados menores), centralizada, em qualquer orientação.
 // Em orientation="side" a fachada também cruza a área técnica, então a porta
 // é empurrada pra dentro do salão quando o centro cairia atrás do drywall.
+// Vitrine lateral só vale numa parede sem a fileira de máquinas.
+export function effectiveStorefront(state: ProjectState): Storefront {
+  const s = state.storefront ?? "front";
+  if (s === "front") return s;
+  if (state.orientation === "side" && state.machineWall === s) return "front";
+  return s;
+}
+
+function sideEntranceRect(state: ProjectState, wall: "left" | "right"): Rect {
+  return {
+    x: wall === "left" ? 0 : state.roomWidthMm,
+    y: state.roomDepthMm - SIDE_ENTRANCE_CORNER_MM - DOOR_WIDTH_MM,
+    width: 0,
+    height: DOOR_WIDTH_MM,
+  };
+}
+
 function frontDoorRect(state: ProjectState, drywallAcross: number): Rect {
   const centered = state.roomWidthMm / 2 - DOOR_WIDTH_MM / 2;
   if (state.orientation !== "side") {
@@ -405,7 +428,7 @@ function placeFurniture(
   drywallAcross: number,
   alongLengthMm: number,
   row: { start: number; end: number },
-  room: { techCorridor: Rect; frontDoor: Rect | null }
+  room: { techCorridor: Rect; frontDoor: Rect | null; sideEntrance: Rect | null }
 ): FurnitureLayout {
   const acrossLengthMm = state.orientation === "side" ? state.roomWidthMm : state.roomDepthMm;
   const zone = {
@@ -453,6 +476,7 @@ function placeFurniture(
           // O que o balcão não pode pisar (a folga de trânsito entra em fits()).
           obstacles: [...(table ? [table] : []), ...poufs, ...(totemOn ? [totemOn] : []), room.techCorridor],
           frontDoor: room.frontDoor,
+          sideEntrance: room.sideEntrance,
         })
       : null;
   return {
@@ -496,7 +520,7 @@ function placePremium(
   state: ProjectState,
   zone: FurnitureZone,
   row: { start: number; end: number },
-  ctx: { obstacles: Rect[]; frontDoor: Rect | null }
+  ctx: { obstacles: Rect[]; frontDoor: Rect | null; sideEntrance: Rect | null }
 ): PremiumLayout {
   const { alongLengthMm, acrossLengthMm, circulationAcross } = zone;
   const rowCenter = (row.start + row.end) / 2;
@@ -552,6 +576,8 @@ function placePremium(
   }
 
   const door = ctx.frontDoor;
+  const side = ctx.sideEntrance;
+  // Área livre em frente à entrada (na fachada ou na vitrine lateral).
   const doorZone: Rect | null = door
     ? {
         x: door.x + door.width / 2 - COUNTER_DOOR_CLEARANCE.half,
@@ -559,7 +585,14 @@ function placePremium(
         width: COUNTER_DOOR_CLEARANCE.half * 2,
         height: COUNTER_DOOR_CLEARANCE.depth,
       }
-    : null;
+    : side
+      ? {
+          x: side.x === 0 ? 0 : state.roomWidthMm - COUNTER_DOOR_CLEARANCE.depth,
+          y: side.y + side.height / 2 - COUNTER_DOOR_CLEARANCE.half,
+          width: COUNTER_DOOR_CLEARANCE.depth,
+          height: COUNTER_DOOR_CLEARANCE.half * 2,
+        }
+      : null;
   const fits = (r: Rect, pad = COUNTER_CLEARANCE_MM) =>
     r.x >= 0 &&
     r.y >= 0 &&

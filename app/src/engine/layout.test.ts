@@ -1,6 +1,7 @@
 import { CATALOG_SEED } from "../catalog/seed";
 import { describe, expect, it } from "vitest";
 import { computeLayout } from "./layout";
+import { SIDE_ENTRANCE_CORNER_MM } from "./constants";
 import { computeMinCeilingMm, machineRowWidthMm } from "./constraints";
 import type { CatalogMachine, ProjectState } from "./types";
 
@@ -622,3 +623,43 @@ describe("salão só de passagem (sem móvel no chão)", () => {
   });
 });
 
+
+describe("vitrine de vidro na lateral (storefront)", () => {
+  it("padrão: vitrine na frente, porta na fachada de baixo", () => {
+    const layout = computeLayout(validState, catalog).layout!;
+    expect(layout.storefront).toBe("front");
+    expect(layout.frontDoor).not.toBeNull();
+    expect(layout.sideEntrance).toBeNull();
+  });
+
+  it("vitrine à esquerda: some a porta da frente e a entrada fica na parede esquerda, junto da frente", () => {
+    const layout = computeLayout({ ...validState, storefront: "left" }, catalog).layout!;
+    expect(layout.storefront).toBe("left");
+    expect(layout.frontDoor).toBeNull();
+    expect(layout.sideEntrance).toEqual({ x: 0, y: 5500 - SIDE_ENTRANCE_CORNER_MM - 900, width: 0, height: 900 });
+  });
+
+  it("vitrine à direita: entrada na parede direita", () => {
+    const layout = computeLayout({ ...validState, storefront: "right" }, catalog).layout!;
+    expect(layout.sideEntrance?.x).toBe(5000);
+    expect(layout.frontDoor).toBeNull();
+  });
+
+  it("sem porta (desligada): nenhuma entrada", () => {
+    const layout = computeLayout({ ...validState, storefront: "left", doorEnabled: false }, catalog).layout!;
+    expect(layout.sideEntrance).toBeNull();
+    expect(layout.frontDoor).toBeNull();
+  });
+
+  it("fileira na mesma parede da vitrine não dá: volta pra vitrine na frente", () => {
+    const layout = computeLayout({ ...validState, orientation: "side", machineWall: "left", storefront: "left", roomWidthMm: 4500, roomDepthMm: 7000 }, catalog).layout!;
+    expect(layout.storefront).toBe("front");
+    expect(layout.frontDoor).not.toBeNull();
+  });
+
+  it("fileira na lateral oposta: vitrine lateral vale", () => {
+    const layout = computeLayout({ ...validState, orientation: "side", machineWall: "left", storefront: "right", roomWidthMm: 4500, roomDepthMm: 7000 }, catalog).layout!;
+    expect(layout.storefront).toBe("right");
+    expect(layout.sideEntrance?.x).toBe(4500);
+  });
+});

@@ -88,6 +88,23 @@ describe("FloorPlan", () => {
     expect(container.querySelector('path[data-door="front"]')).toBeNull();
   });
 
+  it("vitrine à esquerda: porta na parede esquerda, vidro na lateral e frente em alvenaria", () => {
+    const { layout } = computeLayout({ ...state, storefront: "left" }, catalog);
+    const { container } = render(<FloorPlan layout={layout!} />);
+    expect(container.querySelector('path[data-door="front"]')).toBeNull();
+    expect(container.querySelector('path[data-door="side"]')).not.toBeNull();
+    expect(container.querySelector('[data-glass="left"]')).not.toBeNull();
+    expect(container.querySelector('[data-glass="bottom"]')).toBeNull();
+    expect(container.querySelector('[data-wall="front"]')).not.toBeNull();
+  });
+
+  it("vitrine na frente (padrão): vidro embaixo, sem parede de alvenaria na frente", () => {
+    const { layout } = computeLayout(state, catalog);
+    const { container } = render(<FloorPlan layout={layout!} />);
+    expect(container.querySelector('[data-glass="bottom"]')).not.toBeNull();
+    expect(container.querySelector('[data-wall="front"]')).toBeNull();
+  });
+
   it("desenha a porta técnica de 70cm com arco de abertura no drywall", () => {
     const { layout } = computeLayout(state, catalog);
     const { container } = render(<FloorPlan layout={layout!} />);

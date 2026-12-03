@@ -138,3 +138,18 @@ describe("planMeasurements (dentro da loja)", () => {
     expect(() => machineChainStops({ ...l, machines: [] })).not.toThrow();
   });
 });
+
+describe("outsideChains com vitrine lateral", () => {
+  it("vitrine à esquerda: a corrente da esquerda marca a porta; embaixo não tem porta", () => {
+    const l = layoutOf({ storefront: "left" });
+    const se = l.sideEntrance!;
+    expect(chain(l, "left")?.stops).toEqual([0, l.drywall.y, se.y, se.y + se.height, 6000]);
+    expect(chain(l, "bottom")).toBeUndefined();
+  });
+
+  it("vitrine à direita: corrente própria na direita com a porta", () => {
+    const l = layoutOf({ storefront: "right" });
+    const se = l.sideEntrance!;
+    expect(chain(l, "right")?.stops).toEqual([0, se.y, se.y + se.height, 6000]);
+  });
+});

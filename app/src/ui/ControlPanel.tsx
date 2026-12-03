@@ -38,6 +38,9 @@ export function ControlPanel({ show3dOptions = true }: { show3dOptions?: boolean
   const state = useProjectStore();
   const { layout } = useLayout();
   const isSide = state.orientation === "side";
+  // Vitrine na parede da fileira não vale (o motor volta pra frente).
+  const wanted = state.storefront ?? "front";
+  const storefront = wanted !== "front" && isSide && state.machineWall === wanted ? "front" : wanted;
   const labels = slotLabels(state.machineWall);
   // Lavanderia premium (>= 30 m²): ganha o balcão alto com banquetas.
   const premium = isPremium(state);
@@ -192,9 +195,33 @@ export function ControlPanel({ show3dOptions = true }: { show3dOptions?: boolean
           </label>
         </div>
 
+        {/* Vitrine de vidro: onde tem vidro é a frente da loja (com a entrada). */}
+        <div className="seg-field" role="radiogroup" aria-label="Vitrine de vidro">
+          <span className="dim-label">Vitrine de vidro</span>
+          <div className="seg-options">
+            {(
+              [
+                ["front", "Frente"],
+                ["left", "Esquerda"],
+                ["right", "Direita"],
+              ] as const
+            ).map(([value, label]) => {
+              const blocked = value !== "front" && isSide && state.machineWall === value;
+              return (
+                <label key={value} className={storefront === value ? "seg-option is-on" : "seg-option"}
+                  title={blocked ? "A fileira de máquinas está nesta parede" : undefined}>
+                  <input type="radio" name="storefront" value={value} checked={storefront === value} disabled={blocked}
+                    onChange={() => state.setStorefront(value)} />
+                  {label}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
         <label className="switch-row">
           <input type="checkbox" role="switch" checked={state.doorEnabled} onChange={state.toggleDoor} />
-          Porta frontal
+          {storefront === "front" ? "Porta frontal" : "Porta de entrada (vitrine)"}
         </label>
       </fieldset>
 

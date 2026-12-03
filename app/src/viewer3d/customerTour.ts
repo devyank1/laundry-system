@@ -1,5 +1,6 @@
 import type { Layout } from "../engine/types";
 import { facadeDims } from "./facade";
+import { storefrontFrame } from "./storefrontFrame";
 
 // "Visão do cliente": a câmera anda como uma pessoa (altura de olho) — da
 // calçada olhando a fachada, entra pela porta (que fecha atrás), vai pro
@@ -21,7 +22,19 @@ const CORNER_MARGIN = 0.6; // canto: afastado das paredes
 const CORNER_DEPTH = 1.3; // canto: afastado da vitrine (fora do sensor)
 const FAR_MARGIN = 0.4;
 
+// Vitrine lateral: o passeio é montado com a vitrine na frente e girado pra
+// parede de vidro (ver storefrontFrame).
 export function customerTourPath(layout: Layout): TourKeyframe[] {
+  const frame = storefrontFrame(layout);
+  if (layout.storefront === "front") return frontTourPath(layout);
+  const map = ([x, y, z]: Vec3): Vec3 => {
+    const [wx, wz] = frame.toWorld(x, z);
+    return [wx, y, wz];
+  };
+  return frontTourPath(frame.local).map((k) => ({ ...k, position: map(k.position), lookAt: map(k.lookAt) }));
+}
+
+function frontTourPath(layout: Layout): TourKeyframe[] {
   const f = facadeDims(layout);
   const roomD = layout.roomDepthMm / 1000;
 

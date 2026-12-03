@@ -1,4 +1,5 @@
 import type { Layout, Rect, WallSide } from "./types";
+import { storefrontGlass } from "./storefront";
 
 // Prancha elétrica no padrão das pranchas de projeto (img/ele1 + legenda
 // img/ele2): duas plantas, uma de ILUMINAÇÃO (pontos 1a/1b/1c em perfilado no
@@ -246,36 +247,70 @@ export function computeElectricalPlan(layout: Omit<Layout, "electricalPlan">): E
   lightRuns.push({ kind: "perfilado", points: [toPlan(spineA, techC), toPlan(spineA, lastRowC)], circuit: null });
   if (Math.abs(panelA - spineA) > 1) junctions.push(toPlan(panelA, techC));
 
-  // Marquise: fileira 1c fora da fachada + letreiro, em eletroduto no teto.
-  const marquiseY = D + MARQUISE_LIGHT_OUT_MM;
-  const marquiseXs = spread(W, MARQUISE_LIGHT_SPACING_MM, 2);
+  // Marquise: fileira 1c fora da vitrine + letreiro, em eletroduto no teto.
+  // Vitrine lateral: tudo vai pra fora da parede de vidro (x < 0 ou x > W).
+  const glass = storefrontGlass(layout);
   const cMarquise = addCircuit("D", "Iluminação da marquise (1c)", 127);
-  for (const x of marquiseXs) luminaires.push({ x, y: marquiseY, kind: "1c", circuit: cMarquise });
-  const spineEnd = toPlan(spineA, lastRowC);
-  lightRuns.push({ kind: "teto", points: [spineEnd, { x: spineEnd.x, y: marquiseY }], circuit: cMarquise });
-  lightRuns.push({
-    kind: "teto",
-    points: [
-      { x: Math.min(...marquiseXs, spineEnd.x), y: marquiseY },
-      { x: Math.max(...marquiseXs, spineEnd.x), y: marquiseY },
-    ],
-    circuit: cMarquise,
-  });
-  const door = layout.frontDoor;
-  const signX = door ? door.x + door.width / 2 : W / 2;
   const cSign = addCircuit("E", "Letreiro da fachada", 127);
-  lightDevices.push({ x: signX, y: D + SIGN_OUT_MM, kind: "forca", circuit: cSign, wall: "top", label: "LETREIRO" });
-  lightRuns.push({ kind: "teto", points: [{ x: signX, y: marquiseY }, { x: signX, y: D + SIGN_OUT_MM }], circuit: cSign });
+  const spineEnd = toPlan(spineA, lastRowC);
+  let sw: { x: number; y: number; wall: WallSide } | null = null;
+  if (glass.wall === "bottom") {
+    const marquiseY = D + MARQUISE_LIGHT_OUT_MM;
+    const marquiseXs = spread(W, MARQUISE_LIGHT_SPACING_MM, 2);
+    for (const x of marquiseXs) luminaires.push({ x, y: marquiseY, kind: "1c", circuit: cMarquise });
+    lightRuns.push({ kind: "teto", points: [spineEnd, { x: spineEnd.x, y: marquiseY }], circuit: cMarquise });
+    lightRuns.push({
+      kind: "teto",
+      points: [
+        { x: Math.min(...marquiseXs, spineEnd.x), y: marquiseY },
+        { x: Math.max(...marquiseXs, spineEnd.x), y: marquiseY },
+      ],
+      circuit: cMarquise,
+    });
+    const door = layout.frontDoor;
+    const signX = door ? door.x + door.width / 2 : W / 2;
+    lightDevices.push({ x: signX, y: D + SIGN_OUT_MM, kind: "forca", circuit: cSign, wall: "top", label: "LETREIRO" });
+    lightRuns.push({ kind: "teto", points: [{ x: signX, y: marquiseY }, { x: signX, y: D + SIGN_OUT_MM }], circuit: cSign });
+    // Interruptor ao lado da porta de entrada.
+    if (door) {
+      const sx = door.x >= SWITCH_FROM_DOOR_MM * 2 ? door.x - SWITCH_FROM_DOOR_MM : door.x + door.width + SWITCH_FROM_DOOR_MM;
+      sw = { x: sx, y: D, wall: "bottom" };
+    }
+  } else {
+    const left = glass.wall === "left";
+    const out = (mm: number) => (left ? -mm : W + mm);
+    const wallX = left ? 0 : W;
+    const marquiseX = out(MARQUISE_LIGHT_OUT_MM);
+    const marquiseYs = spread(glass.to - glass.from, MARQUISE_LIGHT_SPACING_MM, 2).map((y) => y + glass.from);
+    for (const y of marquiseYs) luminaires.push({ x: marquiseX, y, kind: "1c", circuit: cMarquise });
+    lightRuns.push({ kind: "teto", points: [spineEnd, { x: marquiseX, y: spineEnd.y }], circuit: cMarquise });
+    lightRuns.push({
+      kind: "teto",
+      points: [
+        { x: marquiseX, y: Math.min(...marquiseYs, spineEnd.y) },
+        { x: marquiseX, y: Math.max(...marquiseYs, spineEnd.y) },
+      ],
+      circuit: cMarquise,
+    });
+    const signY = glass.door ? (glass.door.from + glass.door.to) / 2 : (glass.from + glass.to) / 2;
+    lightDevices.push({ x: out(SIGN_OUT_MM), y: signY, kind: "forca", circuit: cSign, wall: left ? "right" : "left", label: "LETREIRO" });
+    lightRuns.push({ kind: "teto", points: [{ x: marquiseX, y: signY }, { x: out(SIGN_OUT_MM), y: signY }], circuit: cSign });
+    if (glass.door) {
+      // Do lado de dentro da vitrine (longe do canto da frente).
+      const sy = glass.door.from - SWITCH_FROM_DOOR_MM >= glass.from ? glass.door.from - SWITCH_FROM_DOOR_MM : glass.door.to + SWITCH_FROM_DOOR_MM;
+      sw = { x: wallX, y: sy, wall: left ? "left" : "right" };
+    }
+  }
 
-  // Interruptor ao lado da porta de entrada, ligado ao ponto 1b mais perto.
-  if (door) {
-    const sx = door.x >= SWITCH_FROM_DOOR_MM * 2 ? door.x - SWITCH_FROM_DOOR_MM : door.x + door.width + SWITCH_FROM_DOOR_MM;
-    const sw = { x: sx, y: D };
-    lightDevices.push({ ...sw, kind: "interruptor", circuit: cSalonA, wall: "bottom", label: "S" });
+  // Interruptor ligado ao ponto 1b mais perto.
+  if (sw) {
+    const at = { x: sw.x, y: sw.y };
+    lightDevices.push({ ...at, kind: "interruptor", circuit: cSalonA, wall: sw.wall, label: "S" });
     const near = luminaires
       .filter((l) => l.kind === "1b")
-      .reduce((best, l) => (dist(l, sw) < dist(best, sw) ? l : best));
-    lightRuns.push({ kind: "teto", points: [sw, { x: sw.x, y: near.y }, near], circuit: cSalonA });
+      .reduce((best, l) => (dist(l, at) < dist(best, at) ? l : best));
+    const elbow = glass.wall === "bottom" ? { x: at.x, y: near.y } : { x: near.x, y: at.y };
+    lightRuns.push({ kind: "teto", points: [at, elbow, near], circuit: cSalonA });
   }
 
   // Fita de LED no nicho do totem.
