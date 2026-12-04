@@ -1,0 +1,212 @@
+/* "Meus dados": cartão com foto redonda, campos em pílula e ações à direita. */
+
+.app > div[role="dialog"].my-data {
+  width: min(640px, calc(100vw - 32px));
+  gap: 20px;
+}
+
+.app .my-data .my-data-head h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-size: 22px;
+}
+
+.app .my-data .my-data-head p {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.app .my-data .my-data-card {
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  padding: 18px 20px 20px;
+}
+
+.app .my-data .my-data-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.app .my-data .my-data-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Foto redonda com o lápis no canto de baixo. */
+.app .my-data .my-data-photo {
+  position: relative;
+  width: 88px;
+  height: 88px;
+}
+
+.app .my-data .my-data-photo img,
+.app .my-data .my-data-initials {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: var(--on-primary);
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.app .my-data .my-data-photo-edit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--text);
+  color: var(--surface);
+  border: 2px solid var(--surface);
+  cursor: pointer;
+  transition: transform var(--transition);
+}
+
+.app .my-data .my-data-photo-edit:hover {
+  transform: scale(1.08);
+}
+
+.app .my-data .my-data-photo-edit input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Campos em duas colunas (uma no celular). */
+.app .my-data .my-data-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+  margin: 0;
+}
+
+.app .my-data .my-data-grid dt,
+.app .my-data .my-data-grid label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.app .my-data .my-data-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app .my-data .my-data-grid dt {
+  margin-bottom: 6px;
+}
+
+.app .my-data .my-data-grid dd {
+  margin: 0;
+}
+
+.app .my-data .my-data-grid input,
+.app .my-data .my-data-locked {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.app .my-data .my-data-grid input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.app .my-data .my-data-locked {
+  display: flex;
+  align-items: center;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app .my-data .my-data-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 0;
+  font-size: 12px;
+  color: var(--text-subtle);
+}
+
+.app .my-data .my-data-error,
+.app .my-data .my-data-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.app .my-data .my-data-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.app .my-data .my-data-notice {
+  background: var(--primary-bg);
+  color: var(--text);
+}
+
+.app .my-data .my-data-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.app .my-data .my-data-actions button {
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.app .my-data .my-data-cancel {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+
+.app .my-data .my-data-save {
+  background: var(--text);
+  border: 1px solid var(--text);
+  color: var(--surface);
+}
+
+.app .my-data .my-data-save:disabled {
+  opacity: 0.6;
+}
+
+@media (max-width: 560px) {
+  .app .my-data .my-data-grid {
+    grid-template-columns: 1fr;
+  }
+  .app .my-data .my-data-photo {
+    align-self: center;
+  }
+}

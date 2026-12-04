@@ -78,6 +78,22 @@ describe("MyDataPanel", () => {
     expect(mocks.order).toEqual(["upload", "update"]);
   });
 
+  it("Cancelar fecha sem salvar", async () => {
+    const onClose = vi.fn();
+    render(<MyDataPanel onClose={onClose} />);
+    await screen.findByLabelText(/telefone/i);
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(mocks.updateMyContact).not.toHaveBeenCalled();
+  });
+
+  it("título e cartão de dados pessoais", async () => {
+    render(<MyDataPanel />);
+    expect(screen.getByRole("heading", { name: "Meus dados" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dados pessoais" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeInTheDocument();
+  });
+
   it("mostra erro de telefone em uso", async () => {
     mocks.updateMyContact.mockRejectedValueOnce(new Error("Este telefone já está em uso."));
     render(<MyDataPanel />);
