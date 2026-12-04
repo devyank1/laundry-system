@@ -142,15 +142,42 @@ export function roomWalls(
   return { ...base, left: base.left && sf !== "left", right: base.right && sf !== "right", front: sf !== "front" };
 }
 
-// A parede da frente (vitrine lateral) some quando a câmera está na rua, de frente.
-export function frontWallHidden(cameraZ: number, roomD: number): boolean {
-  return cameraZ > roomD;
+export type HideableWall = "left" | "right" | "front";
+
+// A parede só some com a câmera quase de frente pra ela, por fora: até 30°
+// da perpendicular. Girando pouco a partir da vista de frente, nada some.
+export const WALL_HIDE_MAX_ANGLE_DEG = 30;
+const WALL_HIDE_COS = Math.cos((WALL_HIDE_MAX_ANGLE_DEG * Math.PI) / 180);
+
+// Câmera em (x, z), metros; sala de (0,0) a (roomW, roomD), frente em z=roomD.
+export function wallHidden(side: HideableWall, cameraX: number, cameraZ: number, roomW: number, roomD: number): boolean {
+  const dx = cameraX - roomW / 2;
+  const dz = cameraZ - roomD / 2;
+  const len = Math.hypot(dx, dz);
+  if (len === 0) return false;
+  if (side === "left") return cameraX < 0 && -dx / len >= WALL_HIDE_COS;
+  if (side === "right") return cameraX > roomW && dx / len >= WALL_HIDE_COS;
+  return cameraZ > roomD && dz / len >= WALL_HIDE_COS;
 }
 
-// Olhando a loja por fora de uma parede lateral, ela some pra deixar ver o
-// interior (a esquerda fica em x=0 e a direita em x=roomW, em metros).
-export function sideWallHidden(side: "left" | "right", cameraX: number, roomW: number): boolean {
-  return side === "left" ? cameraX < 0 : cameraX > roomW;
+// Até esta distância da face da parede, o item conta como preso nela.
+const MOUNT_TOLERANCE_M = 0.3;
+
+// Em qual parede (que pode sumir) um item está preso, pela caixa dele no mundo.
+export function mountedWall(
+  box: { min: { x: number; z: number }; max: { x: number; z: number } },
+  roomW: number,
+  roomD: number,
+): HideableWall | null {
+  // Parede mais próxima; a do fundo nunca some.
+  const gaps: [HideableWall | "back", number][] = [
+    ["left", box.min.x],
+    ["right", roomW - box.max.x],
+    ["front", roomD - box.max.z],
+    ["back", box.min.z],
+  ];
+  const [wall, gap] = gaps.reduce((best, g) => (g[1] < best[1] ? g : best));
+  return wall !== "back" && gap <= MOUNT_TOLERANCE_M ? wall : null;
 }
 
 export function drywallFrame(layout: Layout): DrywallFrame {
