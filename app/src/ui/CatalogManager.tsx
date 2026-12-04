@@ -28,10 +28,33 @@ const emptyMachine: CatalogMachine = {
   heightMm: 0,
 };
 
+const TYPE_OPTIONS: { value: CatalogMachine["type"]; title: string; hint: string }[] = [
+  { value: "lavadora", title: "Lavadora", hint: "Só lava" },
+  { value: "secadora", title: "Secadora", hint: "Só seca" },
+  { value: "stack", title: "Stack (lavadora + secadora)", hint: "Uma sobre a outra" },
+];
+
+/** ID sugerido: marca e modelo em minúsculas, sem acento, separados por hífen. */
+export function suggestMachineId(brand: string, model: string): string {
+  return `${brand} ${model}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function formatM2(widthMm: number, depthMm: number): string {
+  return ((widthMm / 1000) * (depthMm / 1000)).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+}
+
 export function CatalogManager({ onClose }: { onClose: () => void }) {
   const catalog = useSyncExternalStore(subscribeCatalog, getCatalog);
+  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<CatalogMachine>(emptyMachine);
+  const [idTouched, setIdTouched] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Toda escrita passa pelo banco (só admin passa na RLS); a mensagem de
@@ -50,6 +73,26 @@ export function CatalogManager({ onClose }: { onClose: () => void }) {
     }
   }
 
+  function openForm(): void {
+    setDraft(emptyMachine);
+    setIdTouched(false);
+    setFormError(null);
+    setNotice(null);
+    setAdding(true);
+  }
+
+  function closeForm(): void {
+    setFormError(null);
+    setAdding(false);
+  }
+
+  function setNames(patch: Partial<Pick<CatalogMachine, "brand" | "model">>): void {
+    setDraft((d) => {
+      const next = { ...d, ...patch };
+      return idTouched ? next : { ...next, id: suggestMachineId(next.brand, next.model) };
+    });
+  }
+
   async function handleAdd(): Promise<void> {
     if (!draft.id || !draft.brand || !draft.model) {
       setFormError("Preencha ID, marca e modelo.");
@@ -63,12 +106,17 @@ export function CatalogManager({ onClose }: { onClose: () => void }) {
       setFormError("Largura, profundidade e altura devem ser maiores que zero.");
       return;
     }
-    if (await run(() => addMachine(draft))) setDraft(emptyMachine);
+    const label = `${draft.brand} ${draft.model}`;
+    if (await run(() => addMachine(draft))) {
+      setAdding(false);
+      setNotice(`Máquina “${label}” adicionada.`);
+    }
   }
 
   function handleImport(e: ChangeEvent<HTMLInputElement>): void {
     const file = e.target.files?.[0];
     if (!file) return;
+    setNotice(null);
     void run(async () => importCatalogJSON(await file.text()));
     e.target.value = "";
   }
@@ -84,11 +132,124 @@ export function CatalogManager({ onClose }: { onClose: () => void }) {
     URL.revokeObjectURL(url);
   }
 
+  const closeButton = (
+    <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar">
+      ✕
+    </button>
+  );
+
+  if (adding) {
+    const number = (key: "widthMm" | "depthMm" | "heightMm") => ({
+      type: "number",
+      inputMode: "numeric" as const,
+      min: 1,
+      placeholder: "0",
+      value: draft[key] || "",
+      onChange: (e: ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, [key]: Number(e.target.value) }),
+    });
+    return (
+      <div role="dialog" aria-label="Nova máquina" className="card-dialog card-dialog-narrow">
+        {closeButton}
+        <header className="cd-head">
+          <h2>Nova máquina</h2>
+          <p>Cadastre uma máquina no catálogo. Use as medidas do manual do fabricante, em milímetros.</p>
+        </header>
+        <form
+          className="cd-stack"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleAdd();
+          }}
+        >
+          <section className="cd-card" aria-label="Identificação">
+            <h3 className="cd-title">
+              <IconWasher />
+              Identificação
+            </h3>
+            <div className="cd-grid">
+              <label>
+                Marca
+                <input autoFocus value={draft.brand} onChange={(e) => setNames({ brand: e.target.value })} placeholder="Ex.: Speed Queen" />
+              </label>
+              <label>
+                Modelo
+                <input value={draft.model} onChange={(e) => setNames({ model: e.target.value })} placeholder="Ex.: Stack 12" />
+              </label>
+            </div>
+            <label className="cd-field">
+              ID
+              <input
+                value={draft.id}
+                onChange={(e) => {
+                  setIdTouched(true);
+                  setDraft({ ...draft, id: e.target.value });
+                }}
+                placeholder="speed-queen-stack-12"
+              />
+            </label>
+            <p className="cd-hint">O ID é criado a partir da marca e do modelo. Só mude se precisar.</p>
+          </section>
+
+          <section className="cd-card" aria-label="Tipo">
+            <h3 className="cd-title">Tipo</h3>
+            <div className="cd-options" role="radiogroup" aria-label="Tipo">
+              {TYPE_OPTIONS.map((o) => (
+                <label key={o.value} className="cd-option">
+                  <input
+                    type="radio"
+                    name="machine-type"
+                    value={o.value}
+                    checked={draft.type === o.value}
+                    onChange={() => setDraft({ ...draft, type: o.value })}
+                  />
+                  <span className="cd-option-title">{o.title}</span>
+                  <span className="cd-option-hint" aria-hidden="true">
+                    {o.hint}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="cd-card" aria-label="Medidas">
+            <h3 className="cd-title">Medidas</h3>
+            <div className="cd-grid cd-grid-3">
+              <label>
+                Largura (mm)
+                <input {...number("widthMm")} />
+              </label>
+              <label>
+                Profundidade (mm)
+                <input {...number("depthMm")} />
+              </label>
+              <label>
+                Altura (mm)
+                <input {...number("heightMm")} />
+              </label>
+            </div>
+            {draft.widthMm > 0 && draft.depthMm > 0 && (
+              <p className="cd-hint">Ocupa {formatM2(draft.widthMm, draft.depthMm)} m² de chão.</p>
+            )}
+          </section>
+
+          {formError && <p role="alert" className="cd-error">{formError}</p>}
+          <div className="cd-actions">
+            <button type="button" className="cd-btn-ghost" onClick={closeForm}>
+              Cancelar
+            </button>
+            <button type="submit" className="cd-btn" disabled={busy}>
+              Adicionar máquina
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div role="dialog" aria-label="Gerenciar catálogo de máquinas" className="card-dialog">
-      <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar">
-        ✕
-      </button>
+      {closeButton}
       <header className="cd-head">
         <h2>Gerenciar máquinas</h2>
         <p>Catálogo de máquinas que as empresas usam nos projetos. Medidas em milímetros.</p>
@@ -100,7 +261,7 @@ export function CatalogManager({ onClose }: { onClose: () => void }) {
           Máquinas do catálogo
           <span className="cd-count">{catalog.length}</span>
         </h3>
-        <div className="cd-actions cd-actions-start">
+        <div className="cd-toolbar">
           <button type="button" className="cd-btn-ghost" onClick={handleExport}>
             <IconDownload />
             Exportar JSON
@@ -110,7 +271,13 @@ export function CatalogManager({ onClose }: { onClose: () => void }) {
             Importar JSON
             <input type="file" accept="application/json" onChange={handleImport} />
           </label>
+          <button type="button" className="cd-btn cd-toolbar-end" onClick={openForm}>
+            <IconPlus />
+            Adicionar nova máquina
+          </button>
         </div>
+        {notice && <p role="status" className="cd-notice">{notice}</p>}
+        {formError && <p role="alert" className="cd-error">{formError}</p>}
         <ul className="cd-scroll">
           {catalog.map((m) => (
             <li key={m.id}>
@@ -128,6 +295,7 @@ export function CatalogManager({ onClose }: { onClose: () => void }) {
                 className="cd-btn-danger"
                 disabled={busy}
                 onClick={() => {
+                  setNotice(null);
                   void run(async () => {
                     await deleteMachine(m.id);
                     useProjectStore.getState().removeMachine(m.id);
@@ -139,70 +307,6 @@ export function CatalogManager({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="cd-card" aria-label="Nova máquina">
-        <h3 className="cd-title">
-          <IconPlus />
-          Nova máquina
-        </h3>
-        <div className="cd-grid">
-          <label>
-            ID
-            <input value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} placeholder="Ex.: sq-stack-12" />
-          </label>
-          <label>
-            Tipo
-            <select
-              value={draft.type}
-              onChange={(e) => setDraft({ ...draft, type: e.target.value as CatalogMachine["type"] })}
-            >
-              <option value="lavadora">Lavadora</option>
-              <option value="secadora">Secadora</option>
-              <option value="stack">Stack (lavadora + secadora)</option>
-            </select>
-          </label>
-          <label>
-            Marca
-            <input value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} />
-          </label>
-          <label>
-            Modelo
-            <input value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} />
-          </label>
-        </div>
-        <div className="cd-grid cd-grid-3">
-          <label>
-            Largura (mm)
-            <input
-              type="number"
-              value={draft.widthMm}
-              onChange={(e) => setDraft({ ...draft, widthMm: Number(e.target.value) })}
-            />
-          </label>
-          <label>
-            Profundidade (mm)
-            <input
-              type="number"
-              value={draft.depthMm}
-              onChange={(e) => setDraft({ ...draft, depthMm: Number(e.target.value) })}
-            />
-          </label>
-          <label>
-            Altura (mm)
-            <input
-              type="number"
-              value={draft.heightMm}
-              onChange={(e) => setDraft({ ...draft, heightMm: Number(e.target.value) })}
-            />
-          </label>
-        </div>
-        {formError && <p role="alert" className="cd-error">{formError}</p>}
-        <div className="cd-actions">
-          <button type="button" className="cd-btn" disabled={busy} onClick={() => void handleAdd()}>
-            Adicionar máquina
-          </button>
-        </div>
       </section>
     </div>
   );
