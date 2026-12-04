@@ -4,6 +4,7 @@ import { refreshCatalog, resetCatalog } from "../catalog/store";
 import { AuthContext, type AuthState } from "./authContext";
 import { waitForClaim } from "./session";
 import { mfaStateFor } from "./mfa";
+import { myCompanyName } from "../profile/registration";
 import type { Profile, Role } from "./types";
 import { resetWorkspace, workspaceOwnerChanged } from "../clients/resetWorkspace";
 
@@ -14,10 +15,11 @@ interface ProfileRow {
   is_owner: boolean;
   active: boolean;
   full_name: string | null;
+  job_title: string | null;
   registration_completed_at: string | null;
 }
 
-const PROFILE_COLUMNS = "id, role, company_id, is_owner, active, full_name, registration_completed_at";
+const PROFILE_COLUMNS = "id, role, company_id, is_owner, active, full_name, job_title, registration_completed_at";
 
 function toProfile(row: ProfileRow): Profile {
   return {
@@ -27,6 +29,7 @@ function toProfile(row: ProfileRow): Profile {
     isOwner: row.is_owner,
     active: row.active,
     fullName: row.full_name ?? null,
+    jobTitle: row.job_title ?? null,
     registrationComplete: Boolean(row.registration_completed_at),
   };
 }
@@ -45,7 +48,8 @@ async function loadProfile(userId: string): Promise<Profile | null> {
       /* catálogo indisponível: a tela abre e mostra a lista vazia */
     }
   }
-  return { ...toProfile(row), mfa };
+  const companyName = row.company_id ? await myCompanyName() : null;
+  return { ...toProfile(row), companyName, mfa };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

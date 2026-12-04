@@ -12,7 +12,8 @@ import {
   TOTEM_SIZE_MM,
 } from "../engine/constants";
 import type { Layout, PlacedMachine } from "../engine/types";
-import { drywallFrame, fitSize, machineForwardOffset, rectCenter, roomWalls, wallYaw, type DrywallFrame } from "./placement";
+import { drywallFrame, fitSize, frontWallHidden, machineForwardOffset, rectCenter, roomWalls, sideWallHidden, wallYaw, type DrywallFrame } from "./placement";
+import { storefrontFrame } from "./storefrontFrame";
 import { PLAN_COLORS } from "../viewer2d/planTheme";
 import { Chair } from "./models/Chair";
 import { FitBox } from "./models/FitBox";
@@ -372,6 +373,27 @@ function Prewarmed({ visible, children }: { visible: boolean; children: ReactNod
   );
 }
 
+// Parede lateral que some quando a câmera está do lado de fora dela (ver
+// sideWallHidden). Fora do lote geral: ligar/desligar não refaz a loja toda.
+function SideWall({ side, roomW, roomD = 0, children }: { side: "left" | "right" | "front"; roomW: number; roomD?: number; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useFrame(({ camera, gl }) => {
+    const group = ref.current;
+    if (!group) return;
+    const hidden =
+      side === "front" ? frontWallHidden(camera.position.z, roomD) : sideWallHidden(side, camera.position.x, roomW);
+    const visible = !hidden;
+    if (group.visible === visible) return;
+    group.visible = visible;
+    gl.shadowMap.needsUpdate = true; // sombras estáticas: a parede saiu/voltou
+  });
+  return (
+    <group ref={ref} userData={{ noBatch: true }}>
+      <StaticBatch>{children}</StaticBatch>
+    </group>
+  );
+}
+
 // Ao sair de "never" pra "demand" nada pede o 1º quadro: este componente pede.
 function FirstFrame() {
   const frameloop = useThree((s) => s.frameloop);
@@ -420,6 +442,9 @@ export function Scene({
   const frame = drywallFrame(layout);
   const forward = machineForwardOffset(frame);
   const walls = roomWalls(layout);
+  // Vitrine lateral: fachada, soleira e inauguração montadas com a vitrine na
+  // frente e giradas pra parede de vidro.
+  const sf = storefrontFrame(layout);
   const furniture = layout.furniture;
   const light = LIGHTING_PRESETS[lighting];
   const fixtures = placeStoreFixtures(layout);
@@ -474,24 +499,40 @@ export function Scene({
           />
         )}
         {walls.left && (
-          <Box
-            position={[-ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
-            size={[ROOM_WALL_THICKNESS, roomH, roomD]}
-            color={PLAN_COLORS.wall}
-          />
+          <SideWall side="left" roomW={roomW}>
+            <Box
+              position={[-ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
+              size={[ROOM_WALL_THICKNESS, roomH, roomD]}
+              color={PLAN_COLORS.wall}
+            />
+          </SideWall>
         )}
         {walls.right && (
-          <Box
-            position={[roomW + ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
-            size={[ROOM_WALL_THICKNESS, roomH, roomD]}
-            color={PLAN_COLORS.wall}
-          />
+          <SideWall side="right" roomW={roomW}>
+            <Box
+              position={[roomW + ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
+              size={[ROOM_WALL_THICKNESS, roomH, roomD]}
+              color={PLAN_COLORS.wall}
+            />
+          </SideWall>
+        )}
+
+        {/* Vitrine lateral: a frente vira parede (some com a câmera na rua). */}
+        {walls.front && (
+          <SideWall side="front" roomW={roomW} roomD={roomD}>
+            <Box
+              position={[roomW / 2, roomH / 2, roomD + ROOM_WALL_THICKNESS / 2]}
+              size={[roomW + ROOM_WALL_THICKNESS * 2, roomH, ROOM_WALL_THICKNESS]}
+              color={PLAN_COLORS.wall}
+            />
+          </SideWall>
         )}
 
         {/* Fileira na parede lateral: a área técnica encosta na fachada (que
             fica aberta pra ver o interior). Fecha esse trecho pra não parecer
             uma segunda entrada — o único acesso à área técnica é a porta técnica. */}
         {layout.orientation === "side" &&
+          layout.storefront === "front" &&
           !facade &&
           (() => {
             const techAcross = M(layout.drywall.y + DRYWALL_THICKNESS_MM);
@@ -514,13 +555,16 @@ export function Scene({
         <PanelCorner layout={layout} />
         {logo && <WallLogo layout={layout} logo={logo} />}
         {facade && (
-          <Facade
-            layout={layout}
-            wallColor={facade.wallColor}
-            signColor={facade.signColor}
-            logo={logo}
-            spotIntensity={light.facadeSpot}
-          />
+          <group position={sf.position} rotation={[0, sf.rotationY, 0]}>
+            <Facade
+              layout={sf.local}
+              wallColor={facade.wallColor}
+              signColor={facade.signColor}
+              logo={logo}
+              spotIntensity={light.facadeSpot}
+              toLocal={sf.toLocal}
+            />
+          </group>
         )}
 
         <group position={forward}>
@@ -534,12 +578,14 @@ export function Scene({
         ))}
         </group>
 
-        {layout.frontDoor && (
-          <Box
-            position={[M(layout.frontDoor.x + layout.frontDoor.width / 2), 0.01, roomD]}
-            size={[M(layout.frontDoor.width), 0.02, 0.12]}
-            color={PLAN_COLORS.door}
-          />
+        {sf.local.frontDoor && (
+          <group position={sf.position} rotation={[0, sf.rotationY, 0]}>
+            <Box
+              position={[M(sf.local.frontDoor.x + sf.local.frontDoor.width / 2), 0.01, M(sf.local.roomDepthMm)]}
+              size={[M(sf.local.frontDoor.width), 0.02, 0.12]}
+              color={PLAN_COLORS.door}
+            />
+          </group>
         )}
 
         {furniture && (
@@ -634,7 +680,7 @@ export function Scene({
 
         {/* Fixos da loja: tapete da entrada, tapete das máquinas (da primeira à
             última, com a logo), dispensers e lixeira embaixo deles */}
-        <group position={[fixtures.entranceRug.x, 0.001, fixtures.entranceRug.z]}>
+        <group position={[fixtures.entranceRug.x, 0.001, fixtures.entranceRug.z]} rotation={[0, fixtures.entranceRug.yaw, 0]}>
           <Rug width={fixtures.entranceRug.width} depth={fixtures.entranceRug.depth} logo={logo ?? null} />
         </group>
         {fixtures.machineRug && (
@@ -660,7 +706,9 @@ export function Scene({
             ligar o modo inauguração só mostra, sem travar */}
         {ready && (
           <Prewarmed visible={inauguracao}>
-            <Inauguracao layout={layout} />
+            <group position={sf.position} rotation={[0, sf.rotationY, 0]}>
+              <Inauguracao layout={sf.local} />
+            </group>
           </Prewarmed>
         )}
         </StaticBatch>

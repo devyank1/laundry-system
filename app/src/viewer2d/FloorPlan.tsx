@@ -1,6 +1,7 @@
 import { forwardRef, useId, type ReactNode } from "react";
 import type { Layout, Rect, WallSide } from "../engine/types";
 import { CAD, formatMeters } from "./planTheme";
+import { storefrontGlass } from "../engine/storefront";
 import { machineChainStops, outsideChains, planMeasurements, sizeText } from "./measurements";
 import { DeviceSymbol, ElectricalOverlay, LuminaireSymbol, RunStroke } from "./ElectricalSheet";
 
@@ -957,37 +958,44 @@ export const FloorPlan = forwardRef<
           </text>
         </g>
 
-        {/* Alvenaria hachurada: fundo e laterais (até a fachada) */}
-        <g stroke={CAD.ink} strokeWidth={0.7} fill={`url(#${hatchId})`}>
-          <rect x={-wall} y={-wall} width={width + wall * 2} height={wall} />
-          <rect x={-wall} y={0} width={wall} height={height + wall} />
-          <rect x={width} y={0} width={wall} height={height + wall} />
-        </g>
-
-        {/* Fachada de vidro (linha dupla), com o vão da porta */}
         {(() => {
+          // Vitrine de vidro (linha dupla) com o vão da porta: na fachada de
+          // baixo ou numa parede lateral. O resto é alvenaria hachurada.
+          const g = storefrontGlass(layout);
           const glass = mm(FACADE_GLASS_MM);
-          const fd = layout.frontDoor;
-          const spans = fd
-            ? [
-                [0, mm(fd.x)],
-                [mm(fd.x + fd.width), width],
-              ]
-            : [[0, width]];
+          const cut = (from: number, to: number) =>
+            (g.door ? [[from, g.door.from], [g.door.to, to]] : [[from, to]]).filter(([a, b]) => b - a > 1);
+          const glassSpans = cut(g.from, g.to).map(([a, b]) => [mm(a), mm(b)]);
+          const sideMasonry = (side: "left" | "right") => {
+            const x = side === "left" ? -wall : width;
+            // Lateral com vidro: alvenaria só até onde o vidro começa.
+            const y1 = g.wall === side ? mm(g.from) : height + wall;
+            return y1 > 0 ? <rect key={side} x={x} y={0} width={wall} height={y1} /> : null;
+          };
           return (
-            <g fill="none" stroke={CAD.ink} strokeWidth={0.5}>
-              {spans
-                .filter(([a, b]) => b - a > 0.5)
-                .map(([a, b], i) => (
-                  <rect key={i} x={a} y={height + wall / 2 - glass / 2} width={b - a} height={glass} />
-                ))}
-            </g>
+            <>
+              <g stroke={CAD.ink} strokeWidth={0.7} fill={`url(#${hatchId})`}>
+                <rect x={-wall} y={-wall} width={width + wall * 2} height={wall} />
+                {sideMasonry("left")}
+                {sideMasonry("right")}
+                {g.wall !== "bottom" && <rect data-wall="front" x={-wall} y={height} width={width + wall * 2} height={wall} />}
+              </g>
+              <g data-glass={g.wall} fill="none" stroke={CAD.ink} strokeWidth={0.5}>
+                {glassSpans.map(([a, b], i) =>
+                  g.wall === "bottom" ? (
+                    <rect key={i} x={a} y={height + wall / 2 - glass / 2} width={b - a} height={glass} />
+                  ) : (
+                    <rect key={i} x={(g.wall === "left" ? -wall / 2 : width + wall / 2) - glass / 2} y={a} width={glass} height={b - a} />
+                  ),
+                )}
+              </g>
+            </>
           );
         })()}
 
         {layout.frontDoor &&
           (() => {
-            // Sempre na fachada (parede de baixo), nas duas orientações.
+            // Porta na fachada (parede de baixo), nas duas orientações.
             const fd = layout.frontDoor;
             const wallStart = { x: mm(fd.x), y: mm(fd.y) };
             const wallEnd = { x: mm(fd.x + fd.width), y: mm(fd.y) };
@@ -1006,6 +1014,34 @@ export const FloorPlan = forwardRef<
                 />
                 <Label x={labelCenter.x} y={labelCenter.y + wall + 8} size={5.5}>
                   {`PORTA ${formatMeters(fd.width)}m`}
+                </Label>
+              </>
+            );
+          })()}
+
+        {layout.sideEntrance &&
+          (() => {
+            // Vitrine lateral: dobradiça do lado da frente, folha abrindo pra dentro.
+            const se = layout.sideEntrance;
+            const left = se.x === 0;
+            const x = mm(se.x);
+            const w = mm(se.height);
+            const hinge = { x, y: mm(se.y + se.height) };
+            const wallEnd = { x, y: mm(se.y) };
+            const openEnd = { x: left ? x + w : x - w, y: hinge.y };
+            return (
+              <>
+                <line x1={hinge.x} y1={hinge.y} x2={openEnd.x} y2={openEnd.y} stroke={CAD.ink} strokeWidth={0.9} />
+                <line x1={hinge.x} y1={hinge.y} x2={wallEnd.x} y2={wallEnd.y} stroke={CAD.ink} strokeWidth={0.5} />
+                <path
+                  data-door="side"
+                  d={`M ${wallEnd.x} ${wallEnd.y} A ${w} ${w} 0 0 ${left ? 0 : 1} ${openEnd.x} ${openEnd.y}`}
+                  fill="none"
+                  stroke={CAD.ink}
+                  strokeWidth={0.4}
+                />
+                <Label x={left ? x - wall - 22 : x + wall + 22} y={mm(se.y + se.height / 2)} size={5.5}>
+                  {`PORTA ${formatMeters(se.height)}m`}
                 </Label>
               </>
             );

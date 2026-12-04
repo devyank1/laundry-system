@@ -51,6 +51,15 @@ export function outsideChains(layout: Layout): OutsideChain[] {
   }
   const fd = layout.frontDoor;
   if (fd) out.push({ side: "bottom", stops: uniqSorted([0, fd.x, fd.x + fd.width, W]) });
+  // Vitrine lateral: a porta entra na corrente daquela parede (junta se já existe).
+  const se = layout.sideEntrance;
+  if (se) {
+    const side = se.x === 0 ? "left" : "right";
+    const doorStops = [0, se.y, se.y + se.height, H];
+    const same = out.find((c) => c.side === side);
+    if (same) same.stops = uniqSorted([...same.stops, ...doorStops]);
+    else out.push({ side, stops: uniqSorted(doorStops) });
+  }
   return out;
 }
 

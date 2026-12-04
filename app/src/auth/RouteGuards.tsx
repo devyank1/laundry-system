@@ -41,9 +41,10 @@ export function RequireMfa({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-// Conta de empresa sem cadastro completo só vê a tela de cadastro.
+// Conta (admin ou empresa) sem cadastro completo só vê a tela de cadastro.
 export function RequireRegistration({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
-  if (profile?.role === "empresa" && !profile.registrationComplete) return <CompleteRegistrationPage />;
+  if (!profile) return <>{children}</>;
+  if (!profile.registrationComplete) return <CompleteRegistrationPage />;
   return <>{children}</>;
 }

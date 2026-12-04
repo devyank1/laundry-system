@@ -17,7 +17,7 @@ vi.mock("../profile/photos", () => ({
 }));
 vi.mock("../auth/useAuth", () => ({
   useAuth: () => ({
-    profile: { id: "u1", role: "empresa", companyId: "c1", isOwner: false, active: true, fullName: "Ana Lima", registrationComplete: true },
+    profile: { id: "u1", role: "empresa", companyId: "c1", isOwner: false, active: true, fullName: "Ana Lima", registrationComplete: true, companyName: "Lavanderia Azul" },
     loading: false,
     signOut: async () => {},
     refreshProfile: async () => {},
@@ -47,14 +47,22 @@ describe("MyDataPanel", () => {
     expect(screen.queryByLabelText(/nome/i)).not.toBeInTheDocument();
   });
 
+  it("mostra a empresa, sem idade", async () => {
+    render(<MyDataPanel />);
+    expect(await screen.findByText("Lavanderia Azul")).toBeInTheDocument();
+    expect(screen.queryByText(/idade/i)).not.toBeInTheDocument();
+  });
+
   it("salva telefone e cargo", async () => {
     render(<MyDataPanel />);
     const phone = await screen.findByLabelText(/telefone/i);
     expect(phone).toHaveValue("(11) 98765-4321");
     await userEvent.clear(phone);
     await userEvent.type(phone, "2134567890");
-    await userEvent.clear(screen.getByLabelText(/cargo/i));
-    await userEvent.type(screen.getByLabelText(/cargo/i), "Gerente");
+    const job = screen.getByLabelText("Cargo");
+    expect(job).toHaveValue("Vendedora");
+    await userEvent.clear(job);
+    await userEvent.type(job, "Gerente");
     await userEvent.click(screen.getByRole("button", { name: /salvar/i }));
     expect(mocks.updateMyContact).toHaveBeenCalledWith({ phone: "(21) 3456-7890", jobTitle: "Gerente", photoPath: "u1/photo" });
     expect(await screen.findByRole("status")).toHaveTextContent("Dados salvos.");

@@ -129,9 +129,28 @@ export function machineForwardOffset(frame: DrywallFrame): [number, number, numb
 // o interior, e a parede atrás da fileira some pra mostrar a área técnica:
 //   fundo   → laterais (esquerda/direita), sem a de trás;
 //   lateral → a de trás (fundo real da loja) e a lateral oposta às máquinas.
-export function roomWalls(layout: Pick<Layout, "orientation" | "machineWall">): { back: boolean; left: boolean; right: boolean } {
-  if (layout.orientation !== "side") return { back: false, left: true, right: true };
-  return { back: true, left: layout.machineWall !== "left", right: layout.machineWall !== "right" };
+// Vitrine lateral: aquela parede vira a fachada (sem alvenaria) e a frente
+// vira parede (front = true).
+export function roomWalls(
+  layout: Pick<Layout, "orientation" | "machineWall"> & { storefront?: Layout["storefront"] },
+): { back: boolean; left: boolean; right: boolean; front: boolean } {
+  const sf = layout.storefront ?? "front";
+  const base =
+    layout.orientation !== "side"
+      ? { back: false, left: true, right: true }
+      : { back: true, left: layout.machineWall !== "left", right: layout.machineWall !== "right" };
+  return { ...base, left: base.left && sf !== "left", right: base.right && sf !== "right", front: sf !== "front" };
+}
+
+// A parede da frente (vitrine lateral) some quando a câmera está na rua, de frente.
+export function frontWallHidden(cameraZ: number, roomD: number): boolean {
+  return cameraZ > roomD;
+}
+
+// Olhando a loja por fora de uma parede lateral, ela some pra deixar ver o
+// interior (a esquerda fica em x=0 e a direita em x=roomW, em metros).
+export function sideWallHidden(side: "left" | "right", cameraX: number, roomW: number): boolean {
+  return side === "left" ? cameraX < 0 : cameraX > roomW;
 }
 
 export function drywallFrame(layout: Layout): DrywallFrame {

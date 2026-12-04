@@ -38,6 +38,9 @@ export const AC_WIDTH_MM = 900; // ao longo da parede
 export const AC_DEPTH_MM = 200;
 
 export const DOOR_WIDTH_MM = 900;
+// Vitrine lateral: a entrada fica no começo da fileira de vidro, junto do
+// canto da frente, a esta distância do canto (moldura/pilar).
+export const SIDE_ENTRANCE_CORNER_MM = 350;
 
 export const AC_SIZES_BTU = [9000, 12000, 18000, 22000, 30000, 36000, 48000, 60000];
 

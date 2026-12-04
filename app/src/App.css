@@ -589,6 +589,57 @@
   pointer-events: none;
 }
 
+/* Vitrine de vidro: Frente / Esquerda / Direita (botões segmentados) */
+.app .seg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.app .seg-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.app fieldset label.seg-option {
+  position: relative;
+  flex-direction: row;
+  justify-content: center;
+  padding: 6px 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-radius: calc(var(--radius-sm) - 2px);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.app fieldset label.seg-option.is-on {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.app fieldset label.seg-option:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.app fieldset label.seg-option:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.app .seg-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Chave liga/desliga no lugar do checkbox */
 .app fieldset label.switch-row {
   flex-direction: row;

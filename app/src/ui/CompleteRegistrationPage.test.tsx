@@ -17,7 +17,7 @@ vi.mock("../profile/photos", () => ({
 vi.mock("../profile/registration", () => ({ completeRegistration: mocks.completeRegistration }));
 vi.mock("../auth/useAuth", () => ({
   useAuth: () => ({
-    profile: { id: "u1", role: "empresa", companyId: "c1", isOwner: false, active: true, fullName: null, registrationComplete: false },
+    profile: { id: "u1", role: "empresa", companyId: "c1", isOwner: false, active: true, fullName: "Ana Lima", registrationComplete: false, jobTitle: "Vendedora", companyName: "Lavanderia Azul" },
     loading: false,
     signOut: mocks.signOut,
     refreshProfile: mocks.refreshProfile,
@@ -34,7 +34,7 @@ async function fill({ cpf = "529.982.247-25", withPhoto = true, file = photo() }
   await userEvent.type(screen.getByLabelText(/nome completo/i), "Ana Lima");
   await userEvent.type(screen.getByLabelText(/cpf/i), cpf);
   await userEvent.type(screen.getByLabelText(/telefone/i), "11987654321");
-  await userEvent.type(screen.getByLabelText(/cargo/i), "Vendedora");
+  await userEvent.type(screen.getByLabelText("Cargo"), "Representante de vendas");
   if (withPhoto) await userEvent.upload(screen.getByLabelText(/foto/i), file);
   await userEvent.click(screen.getByRole("button", { name: /salvar e entrar/i }));
 }
@@ -58,6 +58,22 @@ describe("CompleteRegistrationPage", () => {
     render(<CompleteRegistrationPage />);
     expect(screen.getByRole("heading", { name: "Complete seu cadastro" })).toBeInTheDocument();
     expect(screen.getByText("Usamos estes dados só para identificar quem usa o configurador e controlar o acesso da sua empresa.")).toBeInTheDocument();
+  });
+
+  it("mostra a empresa à qual a conta está ligada", () => {
+    render(<CompleteRegistrationPage />);
+    expect(screen.getByText("Lavanderia Azul")).toBeInTheDocument();
+  });
+
+  it("não envia sem cargo", async () => {
+    render(<CompleteRegistrationPage />);
+    await userEvent.type(screen.getByLabelText(/nome completo/i), "Ana Lima");
+    await userEvent.type(screen.getByLabelText(/cpf/i), "529.982.247-25");
+    await userEvent.type(screen.getByLabelText(/telefone/i), "11987654321");
+    await userEvent.upload(screen.getByLabelText(/foto/i), photo());
+    await userEvent.click(screen.getByRole("button", { name: /salvar e entrar/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Escreva seu cargo.");
+    expect(mocks.completeRegistration).not.toHaveBeenCalled();
   });
 
   it("formata o CPF enquanto digita", async () => {
@@ -96,7 +112,7 @@ describe("CompleteRegistrationPage", () => {
       fullName: "Ana Lima",
       cpf: "529.982.247-25",
       phone: "(11) 98765-4321",
-      jobTitle: "Vendedora",
+      jobTitle: "Representante de vendas",
       photoPath: "u1/photo",
     });
   });

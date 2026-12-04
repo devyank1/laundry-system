@@ -9,7 +9,9 @@ vi.mock("./useAuth", () => ({ useAuth: () => auth.state }));
 const guard = vi.hoisted(() => ({ useSessionGuard: vi.fn() }));
 vi.mock("./useSessionGuard", () => guard);
 
-vi.mock("../ui/CompleteRegistrationPage", () => ({ CompleteRegistrationPage: () => <h1>Complete seu cadastro</h1> }));
+vi.mock("../ui/CompleteRegistrationPage", () => ({
+  CompleteRegistrationPage: () => <h1>Complete seu cadastro</h1>,
+}));
 vi.mock("../ui/MfaPage", () => ({ MfaPage: ({ mode }: { mode: string }) => <h1>Código do celular ({mode})</h1> }));
 
 import { RequireAuth, RequireMfa, RequireRegistration, RequireRole } from "./RouteGuards";
@@ -100,8 +102,13 @@ describe("RequireRegistration", () => {
     renderApp();
     expect(screen.getByText("Complete seu cadastro")).toBeInTheDocument();
   });
-  it("admin não passa pelo cadastro", () => {
+  it("admin sem cadastro também cai no cadastro", () => {
     setAuth({ profile: admin });
+    renderApp();
+    expect(screen.getByText("Complete seu cadastro")).toBeInTheDocument();
+  });
+  it("admin com cadastro vê o app", () => {
+    setAuth({ profile: { ...admin, registrationComplete: true } });
     renderApp();
     expect(screen.getByText("o app")).toBeInTheDocument();
   });

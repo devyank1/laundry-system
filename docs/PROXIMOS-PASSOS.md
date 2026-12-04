@@ -6,7 +6,8 @@
   entra na `main` é publicado sozinho). O `.workers.dev` ainda abre, mas
   as funções só aceitam chamadas do domínio.
 - **Banco:** Supabase "Laundry App" (`mxjdxstnhvczqedavuzv`), migrations
-  0001–0011 aplicadas na nuvem.
+  0001–0011 aplicadas na nuvem; 0012 (cadastro do admin + empresa) escrita e testada,
+  falta `db push`.
 - **Emails:** Resend com o domínio verificado, remetente
   `nao-responda@grupomgrp.com.br` (funções e SMTP do Supabase).
 - **Domínio:** `grupomgrp.com.br` com DNS na Cloudflare.
@@ -25,6 +26,17 @@
   (`VITE_TURNSTILE_SITE_KEY` no `app/.env` e nas variáveis de build do
   Worker; a secret só no Supabase → Attack Protection).
 - **Modo claro** é o padrão.
+- **Marca "Sua Lavanderia 3D"** e menu da conta (clique no nome): Meus
+  projetos, Meus orçamentos (em breve), Sair.
+- **Dados básicos de quem usa o app** (todos, admin inclusive): nome, cargo
+  (a pessoa escreve) e a empresa ligada pelo convite; aparecem no menu e em
+  Meus dados. Sem idade/data de nascimento.
+- **3D: parede lateral some** quando a câmera olha de fora dela.
+- **Vitrine de vidro**: Frente / Esquerda / Direita no painel Ambiente. Na
+  lateral, a entrada fica no começo do vidro (junto da frente), a frente
+  vira alvenaria (some no 3D com a câmera na rua) e fachada, marquise,
+  letreiro, interruptor, tapete, inauguração e "Visão do cliente" seguem a
+  vitrine. Fileira de máquinas e vitrine não podem dividir a mesma parede.
 - **Clientes (leads) com reunião salva**: uma reunião por cliente,
   logo em WebP, transferência pelo dono, planilha CSV pro CRM.
 

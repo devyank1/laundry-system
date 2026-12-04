@@ -216,3 +216,30 @@ describe("ControlPanel — elétrica", () => {
     expect(useProjectStore.getState().roomDepthMm).toBe(1050 + 794 + 100 + 1200);
   });
 });
+
+describe("ControlPanel — vitrine de vidro", () => {
+  it("escolhe vitrine na lateral esquerda e direita (frente é o padrão)", async () => {
+    useProjectStore.setState({ storefront: "front", orientation: "back" });
+    render(<ControlPanel />);
+    const group = screen.getByRole("radiogroup", { name: /vitrine de vidro/i });
+    expect(screen.getByRole("radio", { name: "Frente" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Esquerda" }));
+    expect(useProjectStore.getState().storefront).toBe("left");
+    await userEvent.click(screen.getByRole("radio", { name: "Direita" }));
+    expect(useProjectStore.getState().storefront).toBe("right");
+    expect(group).toBeInTheDocument();
+  });
+
+  it("com a fileira numa parede lateral, essa parede não pode ter vitrine", () => {
+    useProjectStore.setState({ storefront: "front", orientation: "side", machineWall: "left" });
+    render(<ControlPanel />);
+    expect(screen.getByRole("radio", { name: "Esquerda" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Direita" })).toBeEnabled();
+  });
+
+  it("vitrine lateral: o interruptor da porta passa a ser da entrada lateral", () => {
+    useProjectStore.setState({ storefront: "left", orientation: "back" });
+    render(<ControlPanel />);
+    expect(screen.getByRole("switch", { name: /porta de entrada \(vitrine\)/i })).toBeInTheDocument();
+  });
+});

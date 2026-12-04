@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout } from "../engine/layout";
 import type { CatalogMachine, ProjectState } from "../engine/types";
-import { drywallFrame, fitSize, logoPlacement, machineForwardOffset, roomWalls, wallYaw } from "./placement";
+import { drywallFrame, fitSize, frontWallHidden, logoPlacement, machineForwardOffset, roomWalls, sideWallHidden, wallYaw } from "./placement";
 
 const catalog: CatalogMachine[] = [
   { id: "sq-stack", brand: "Speed Queen", model: "Stack", type: "stack", widthMm: 683, depthMm: 794, heightMm: 1986 },
@@ -101,12 +101,12 @@ describe("máquinas avançando pro vão do drywall", () => {
 
 describe("paredes da sala no 3D", () => {
   it("fundo: laterais fechadas, parede de trás aberta pra ver a área técnica", () => {
-    expect(roomWalls(base)).toEqual({ back: false, left: true, right: true });
+    expect(roomWalls(base)).toEqual({ back: false, left: true, right: true, front: false });
   });
 
   it("lateral: fecha o fundo real e abre a parede atrás das máquinas", () => {
-    expect(roomWalls({ orientation: "side", machineWall: "left" })).toEqual({ back: true, left: false, right: true });
-    expect(roomWalls({ orientation: "side", machineWall: "right" })).toEqual({ back: true, left: true, right: false });
+    expect(roomWalls({ orientation: "side", machineWall: "left" })).toEqual({ back: true, left: false, right: true, front: false });
+    expect(roomWalls({ orientation: "side", machineWall: "right" })).toEqual({ back: true, left: true, right: false, front: false });
   });
 });
 
@@ -178,5 +178,34 @@ describe("logoPlacement", () => {
     // vão de 0,304m − 2×0,08 < 0,15m
     const layout = computeLayout({ ...base, ceilingHeightMm: 2290 }, catalog).layout!;
     expect(logoPlacement(layout, 1)).toBeNull();
+  });
+});
+
+describe("sideWallHidden (parede lateral some quando a câmera olha por fora dela)", () => {
+  const roomW = 5;
+  it("câmera à esquerda da sala esconde só a parede esquerda", () => {
+    expect(sideWallHidden("left", -2, roomW)).toBe(true);
+    expect(sideWallHidden("right", -2, roomW)).toBe(false);
+  });
+  it("câmera à direita da sala esconde só a parede direita", () => {
+    expect(sideWallHidden("right", 7, roomW)).toBe(true);
+    expect(sideWallHidden("left", 7, roomW)).toBe(false);
+  });
+  it("câmera de frente (entre as paredes) mostra as duas", () => {
+    expect(sideWallHidden("left", 2.5, roomW)).toBe(false);
+    expect(sideWallHidden("right", 2.5, roomW)).toBe(false);
+  });
+});
+
+describe("vitrine lateral nas paredes do 3D", () => {
+  it("vitrine à esquerda: sem parede esquerda e com parede na frente", () => {
+    expect(roomWalls({ orientation: "back", machineWall: "left", storefront: "left" })).toEqual({ back: false, left: false, right: true, front: true });
+  });
+  it("vitrine à direita com fileira na esquerda", () => {
+    expect(roomWalls({ orientation: "side", machineWall: "left", storefront: "right" })).toEqual({ back: true, left: false, right: false, front: true });
+  });
+  it("parede da frente some com a câmera na rua", () => {
+    expect(frontWallHidden(9, 6)).toBe(true);
+    expect(frontWallHidden(3, 6)).toBe(false);
   });
 });

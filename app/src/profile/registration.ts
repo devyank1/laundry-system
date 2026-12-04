@@ -40,6 +40,16 @@ export async function completeRegistration(input: RegistrationInput): Promise<vo
   checkResult(data);
 }
 
+/** Empresa à qual a conta está ligada (null pra admin ou se falhar). */
+export async function myCompanyName(): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.rpc("my_company_name");
+    return error || typeof data !== "string" ? null : data;
+  } catch {
+    return null; // só enfeita o menu: nunca derruba o login
+  }
+}
+
 export async function updateMyContact(input: { phone: string; jobTitle: string; photoPath: string }): Promise<void> {
   const { data, error } = await supabase.rpc("update_my_contact", {
     p_phone: normalizePhone(input.phone),
@@ -61,6 +71,6 @@ export interface MyData {
 export async function loadMyData(userId: string): Promise<MyData> {
   const { data, error } = await supabase.from("profiles").select("full_name, cpf, phone, job_title, photo_path").eq("id", userId).single();
   if (error || !data) throw new Error("Não foi possível carregar seus dados.");
-  const row = data as { full_name: string | null; cpf: string | null; phone: string | null; job_title: string | null; photo_path: string | null };
+  const row = data as { full_name: string | null; cpf: string | null; phone: string | null; job_title: string | null; photo_path: string | null};
   return { fullName: row.full_name, cpf: row.cpf, phone: row.phone, jobTitle: row.job_title, photoPath: row.photo_path };
 }

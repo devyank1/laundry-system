@@ -159,15 +159,11 @@ describe("Acesso por papel", () => {
     expect(screen.queryByRole("button", { name: /mostrar medidas/i })).not.toBeInTheDocument();
     expect(container.querySelector("[data-measures]")).not.toBeNull();
   });
-  it("só empresa vê o botão Meus dados", () => {
-    loginAs("empresa", false);
-    const first = render(<App />);
-    expect(screen.getByRole("button", { name: /meus dados/i })).toBeInTheDocument();
-    first.unmount();
-    for (const role of ["admin"] as const) {
+  it("empresa e admin veem o botão Meus dados", () => {
+    for (const role of ["empresa", "admin"] as const) {
       loginAs(role);
       const r = render(<App />);
-      expect(screen.queryByRole("button", { name: /meus dados/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /meus dados/i })).toBeInTheDocument();
       r.unmount();
     }
   });
@@ -199,12 +195,12 @@ describe("Acesso por papel", () => {
     expect(await screen.findByRole("dialog", { name: /clientes/i })).toBeInTheDocument();
   });
 
-  it("admin não tem Meus projetos e aparece como Administrador", async () => {
+  it("admin não tem Meus projetos e aparece como da equipe Sua Lavanderia 3D", async () => {
     const { default: userEvent } = await import("@testing-library/user-event");
     loginAs("admin");
     render(<App />);
     await userEvent.click(screen.getByRole("button", { name: /minha conta: fulano/i }));
     expect(screen.queryByRole("menuitem", { name: /meus projetos/i })).not.toBeInTheDocument();
-    expect(screen.getAllByText("Administrador").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sua Lavanderia 3D").length).toBeGreaterThan(1);
   });
 });

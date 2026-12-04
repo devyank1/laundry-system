@@ -134,3 +134,16 @@ describe("sampleTour", () => {
     expect(z).toBeCloseTo((path[0].position[2] + path[1].position[2]) / 2, 5);
   });
 });
+
+describe("customerTourPath com vitrine lateral", () => {
+  it("vitrine à esquerda: começa na rua do lado esquerdo e entra pela porta lateral", () => {
+    const layout = computeLayout({ ...base, storefront: "left" }, catalog).layout!;
+    const path = customerTourPath(layout);
+    const se = layout.sideEntrance!;
+    const doorZ = (se.y + se.height / 2) / 1000;
+    expect(path[0].position[0]).toBeLessThan(-3); // calçada, fora da parede esquerda
+    expect(path[0].position[2]).toBeCloseTo(doorZ, 5);
+    // Já dentro da loja depois de passar a porta
+    expect(path[3].position[0]).toBeGreaterThan(0);
+  });
+});

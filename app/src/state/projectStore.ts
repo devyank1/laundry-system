@@ -5,6 +5,7 @@ import type {
   MachineSelection,
   ProjectState,
   SideSlot,
+  Storefront,
   TechAccessSide,
 } from "../engine/types";
 import type { SceneLighting } from "../viewer3d/lighting";
@@ -21,6 +22,7 @@ interface ProjectStore extends ProjectState {
   setMachineQty: (catalogId: string, qty: number) => void;
   removeMachine: (catalogId: string) => void;
   toggleDoor: () => void;
+  setStorefront: (s: Storefront) => void;
   setTechAccessSide: (side: TechAccessSide) => void;
   toggleFurniture: () => void;
   toggleFurnitureItem: (item: FurnitureItem) => void;
@@ -69,6 +71,7 @@ export const initialProjectState: ProjectState = {
   orientation: "back",
   machines: [{ catalogId: "sq-stack", qty: 3 }],
   doorEnabled: true,
+  storefront: "front",
   techAccessSide: "right",
   furnitureEnabled: true,
   furnitureOff: [],
@@ -132,6 +135,7 @@ export const useProjectStore = create<ProjectStore>()((set) => ({
   removeMachine: (catalogId) =>
     set((state) => ({ machines: state.machines.filter((m) => m.catalogId !== catalogId) })),
   toggleDoor: () => set((state) => ({ doorEnabled: !state.doorEnabled })),
+  setStorefront: (storefront) => set({ storefront }),
   setTechAccessSide: (side) => set({ techAccessSide: side }),
   toggleFurniture: () => set((state) => ({ furnitureEnabled: !state.furnitureEnabled })),
   toggleFurnitureItem: (item) =>

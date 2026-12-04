@@ -3,14 +3,15 @@ import { useAuth } from "../auth/useAuth";
 import { formatCpf, formatPhone, isValidCpf, isValidPhone } from "../lib/cpf";
 import { photoProblem, shrinkPhoto, uploadMyPhoto } from "../profile/photos";
 import { completeRegistration } from "../profile/registration";
+import { JobTitleField } from "./JobTitleField";
 import { LogoMark } from "./icons";
 import "./statusPages.css";
 
 export const LGPD_NOTICE = "Usamos estes dados só para identificar quem usa o configurador e controlar o acesso da sua empresa.";
 
-// Toda pessoa de empresa (dono e vendedores) passa por aqui no primeiro
-// acesso. O bloqueio de verdade é no servidor: sem cadastro a RLS não libera
-// nada da empresa.
+// Toda pessoa (admin, dono e vendedores) passa por aqui no primeiro acesso.
+// O bloqueio de verdade é no servidor: sem cadastro a RLS não libera nada da
+// empresa.
 export function CompleteRegistrationPage() {
   const { profile, signOut, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState("");
@@ -33,7 +34,7 @@ export function CompleteRegistrationPage() {
     if (!fullName.trim() || fullName.trim().split(/\s+/).length < 2) return "Digite seu nome completo.";
     if (!isValidCpf(cpf)) return "CPF inválido.";
     if (!isValidPhone(phone)) return "Telefone inválido. Use DDD + número.";
-    if (!jobTitle.trim()) return "Digite seu cargo.";
+    if (!jobTitle.trim()) return "Escreva seu cargo.";
     if (!file) return "Envie uma foto sua.";
     return null;
   }
@@ -69,6 +70,7 @@ export function CompleteRegistrationPage() {
       <div className="status-card">
         <LogoMark />
         <h1>Complete seu cadastro</h1>
+        <CompanyLine />
         <p className="status-body">{LGPD_NOTICE}</p>
         <form className="status-form" onSubmit={onSubmit} noValidate>
           <label>
@@ -83,10 +85,7 @@ export function CompleteRegistrationPage() {
             Telefone (com DDD)
             <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder="(11) 98765-4321" />
           </label>
-          <label>
-            Cargo
-            <input autoComplete="organization-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
-          </label>
+          <JobTitleField value={jobTitle} onChange={setJobTitle} />
           <label>
             Foto do rosto
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -102,3 +101,16 @@ export function CompleteRegistrationPage() {
     </main>
   );
 }
+
+// Empresa à qual a conta foi ligada pelo convite (admin: equipe do app).
+function CompanyLine() {
+  const { profile } = useAuth();
+  const company = profile?.companyName ?? (profile?.role === "admin" ? "Sua Lavanderia 3D (administração)" : null);
+  if (!company) return null;
+  return (
+    <p className="status-body">
+      Você faz parte de: <strong>{company}</strong>
+    </p>
+  );
+}
+
