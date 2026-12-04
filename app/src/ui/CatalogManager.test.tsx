@@ -24,6 +24,7 @@ describe("CatalogManager", () => {
 
   it("adiciona uma máquina nova preenchida no formulário", async () => {
     render(<CatalogManager onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /adicionar nova máquina/i }));
     await userEvent.type(screen.getByLabelText("ID"), "custom-1");
     await userEvent.type(screen.getByLabelText("Marca"), "Teste");
     await userEvent.type(screen.getByLabelText("Modelo"), "Modelo X");
@@ -32,7 +33,44 @@ describe("CatalogManager", () => {
     await userEvent.type(screen.getByLabelText(/altura/i), "2000");
     await userEvent.click(screen.getByRole("button", { name: /adicionar/i }));
 
-    expect(await screen.findByText(/Teste Modelo X/)).toBeInTheDocument();
+    expect(await screen.findByText("Teste Modelo X")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Máquina “Teste Modelo X” adicionada.");
+    expect(screen.queryByLabelText("ID")).not.toBeInTheDocument();
+  });
+
+  it("a lista mostra o botão de nova máquina; o formulário abre numa tela própria", async () => {
+    render(<CatalogManager onClose={() => {}} />);
+    expect(screen.queryByLabelText("Marca")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /adicionar nova máquina/i }));
+    expect(screen.getByRole("heading", { name: "Nova máquina" })).toBeInTheDocument();
+    expect(screen.queryByText(/Mamute Smart 10/)).not.toBeInTheDocument();
+  });
+
+  it("Cancelar volta para a lista sem salvar", async () => {
+    render(<CatalogManager onClose={() => {}} />);
+    const before = screen.getAllByRole("listitem").length;
+    await userEvent.click(screen.getByRole("button", { name: /adicionar nova máquina/i }));
+    await userEvent.type(screen.getByLabelText("Marca"), "Teste");
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(before);
+    await userEvent.click(screen.getByRole("button", { name: /adicionar nova máquina/i }));
+    expect(screen.getByLabelText("Marca")).toHaveValue("");
+  });
+
+  it("sugere o ID a partir da marca e do modelo e escolhe o tipo por opção", async () => {
+    render(<CatalogManager onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /adicionar nova máquina/i }));
+    await userEvent.type(screen.getByLabelText("Marca"), "Speed Queen");
+    await userEvent.type(screen.getByLabelText("Modelo"), "Stack Elétrica 12");
+    expect(screen.getByLabelText("ID")).toHaveValue("speed-queen-stack-eletrica-12");
+    expect(screen.getByRole("radio", { name: /stack/i })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Lavadora" }));
+    expect(screen.getByRole("radio", { name: "Lavadora" })).toBeChecked();
+  });
+
+  it("Importar JSON é um botão com o seletor de arquivo escondido", () => {
+    render(<CatalogManager onClose={() => {}} />);
+    expect(screen.getByLabelText(/importar json/i)).toHaveAttribute("type", "file");
   });
 
   it("remove uma máquina ao clicar em remover", async () => {
@@ -52,6 +90,7 @@ describe("CatalogManager", () => {
 
   it("mostra erro ao tentar adicionar máquina com ID duplicado", async () => {
     render(<CatalogManager onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /adicionar nova máquina/i }));
     await userEvent.type(screen.getByLabelText("ID"), "sq-stack");
     await userEvent.type(screen.getByLabelText("Marca"), "Teste");
     await userEvent.type(screen.getByLabelText("Modelo"), "Teste");
