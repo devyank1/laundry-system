@@ -3,6 +3,8 @@ import { getCatalog, subscribeCatalog } from "../catalog/store";
 import { invokeEdgeFunction } from "../lib/edgeFunctions";
 import { AdminAdminsPanel } from "./AdminAdminsPanel";
 import { AdminTeamsPanel } from "./AdminTeamsPanel";
+import { IconBuilding } from "./icons";
+import "./CardDialog.css";
 
 interface CreateCompanyResponse {
   companyId: string;
@@ -60,38 +62,50 @@ export function AdminPanel({ onClose }: { onClose?: () => void }) {
   }
 
   return (
-    <div role="dialog" aria-label="Painel Admin">
+    <div role="dialog" aria-label="Painel Admin" className="card-dialog">
       {onClose && (
         <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar">
           ✕
         </button>
       )}
-      <h2>Painel Admin</h2>
-      <form onSubmit={onSubmit}>
-        <fieldset>
-          <legend>Nova empresa parceira</legend>
-          <label>
-            Nome da empresa
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-          </label>
-          <label>
-            Email do dono
-            <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} />
-          </label>
-          <p>Máquinas que a empresa trabalha:</p>
-          {catalog.map((m) => (
-            <label key={m.id} className="admin-machine-option">
-              <input type="checkbox" checked={machineIds.has(m.id)} onChange={() => toggle(m.id)} />
-              {m.brand} {m.model}
+      <header className="cd-head">
+        <h2>Painel Admin</h2>
+        <p>Cadastre empresas parceiras, convide administradores e acompanhe as equipes.</p>
+      </header>
+      <section className="cd-card" aria-label="Nova empresa parceira">
+        <h3 className="cd-title">
+          <IconBuilding />
+          Nova empresa parceira
+        </h3>
+        <form onSubmit={onSubmit}>
+          <div className="cd-grid">
+            <label>
+              Nome da empresa
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Ex.: Lavanderia Azul" />
             </label>
-          ))}
-          {error && <p role="alert">{error}</p>}
-          {success && <p role="status">{success}</p>}
-          <button type="submit" disabled={busy}>
-            Cadastrar empresa
-          </button>
-        </fieldset>
-      </form>
+            <label>
+              Email do dono
+              <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="dono@empresa.com" />
+            </label>
+          </div>
+          <p className="cd-label">Máquinas que a empresa trabalha</p>
+          <div className="cd-chips">
+            {catalog.map((m) => (
+              <label key={m.id} className="cd-chip">
+                <input type="checkbox" checked={machineIds.has(m.id)} onChange={() => toggle(m.id)} />
+                {m.brand} {m.model}
+              </label>
+            ))}
+          </div>
+          {error && <p role="alert" className="cd-error">{error}</p>}
+          {success && <p role="status" className="cd-notice">{success}</p>}
+          <div className="cd-actions">
+            <button type="submit" className="cd-btn" disabled={busy}>
+              Cadastrar empresa
+            </button>
+          </div>
+        </form>
+      </section>
       <AdminAdminsPanel />
       <AdminTeamsPanel />
     </div>
