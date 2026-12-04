@@ -16,11 +16,10 @@ interface ProfileRow {
   active: boolean;
   full_name: string | null;
   job_title: string | null;
-  birth_date: string | null;
   registration_completed_at: string | null;
 }
 
-const PROFILE_COLUMNS = "id, role, company_id, is_owner, active, full_name, job_title, birth_date, registration_completed_at";
+const PROFILE_COLUMNS = "id, role, company_id, is_owner, active, full_name, job_title, registration_completed_at";
 
 function toProfile(row: ProfileRow): Profile {
   return {
@@ -31,7 +30,6 @@ function toProfile(row: ProfileRow): Profile {
     active: row.active,
     fullName: row.full_name ?? null,
     jobTitle: row.job_title ?? null,
-    birthDate: row.birth_date ?? null,
     registrationComplete: Boolean(row.registration_completed_at),
   };
 }

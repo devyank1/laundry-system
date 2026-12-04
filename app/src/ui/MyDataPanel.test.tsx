@@ -28,7 +28,7 @@ import { MyDataPanel } from "./MyDataPanel";
 
 beforeEach(() => {
   mocks.order.length = 0;
-  mocks.loadMyData.mockResolvedValue({ fullName: "Ana Lima", cpf: "52998224725", phone: "11987654321", jobTitle: "Vendedora", photoPath: "u1/photo", birthDate: "1990-05-10" });
+  mocks.loadMyData.mockResolvedValue({ fullName: "Ana Lima", cpf: "52998224725", phone: "11987654321", jobTitle: "Vendedora", photoPath: "u1/photo" });
   mocks.updateMyContact.mockReset().mockImplementation(async () => {
     mocks.order.push("update");
   });
@@ -47,10 +47,10 @@ describe("MyDataPanel", () => {
     expect(screen.queryByLabelText(/nome/i)).not.toBeInTheDocument();
   });
 
-  it("mostra idade e empresa", async () => {
+  it("mostra a empresa, sem idade", async () => {
     render(<MyDataPanel />);
     expect(await screen.findByText("Lavanderia Azul")).toBeInTheDocument();
-    expect(screen.getByText(/^\d+ anos$/)).toBeInTheDocument();
+    expect(screen.queryByText(/idade/i)).not.toBeInTheDocument();
   });
 
   it("salva telefone e cargo", async () => {
@@ -59,8 +59,10 @@ describe("MyDataPanel", () => {
     expect(phone).toHaveValue("(11) 98765-4321");
     await userEvent.clear(phone);
     await userEvent.type(phone, "2134567890");
-    expect(screen.getByLabelText("Qual cargo?")).toHaveValue("Vendedora");
-    await userEvent.selectOptions(screen.getByLabelText("Cargo"), "Gerente");
+    const job = screen.getByLabelText("Cargo");
+    expect(job).toHaveValue("Vendedora");
+    await userEvent.clear(job);
+    await userEvent.type(job, "Gerente");
     await userEvent.click(screen.getByRole("button", { name: /salvar/i }));
     expect(mocks.updateMyContact).toHaveBeenCalledWith({ phone: "(21) 3456-7890", jobTitle: "Gerente", photoPath: "u1/photo" });
     expect(await screen.findByRole("status")).toHaveTextContent("Dados salvos.");

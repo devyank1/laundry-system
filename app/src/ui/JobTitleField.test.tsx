@@ -15,22 +15,15 @@ function Harness({ initial = "" }: { initial?: string }) {
 }
 
 describe("JobTitleField", () => {
-  it("escolhe um cargo da lista", async () => {
+  it("a pessoa escreve o próprio cargo", async () => {
     render(<Harness />);
-    await userEvent.selectOptions(screen.getByLabelText("Cargo"), "Líder técnico");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Cargo"), "Líder técnico");
     expect(screen.getByRole("status")).toHaveTextContent("Líder técnico");
   });
 
-  it("Outro abre campo pra escrever", async () => {
-    render(<Harness />);
-    await userEvent.selectOptions(screen.getByLabelText("Cargo"), "Outro");
-    await userEvent.type(screen.getByLabelText("Qual cargo?"), "Supervisor");
-    expect(screen.getByRole("status")).toHaveTextContent("Supervisor");
-  });
-
-  it("cargo antigo fora da lista aparece como Outro, já preenchido", () => {
+  it("mostra o cargo já salvo", () => {
     render(<Harness initial="Vendedora" />);
-    expect(screen.getByLabelText("Cargo")).toHaveValue("Outro");
-    expect(screen.getByLabelText("Qual cargo?")).toHaveValue("Vendedora");
+    expect(screen.getByLabelText("Cargo")).toHaveValue("Vendedora");
   });
 });

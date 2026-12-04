@@ -11,7 +11,6 @@ vi.mock("./useSessionGuard", () => guard);
 
 vi.mock("../ui/CompleteRegistrationPage", () => ({
   CompleteRegistrationPage: () => <h1>Complete seu cadastro</h1>,
-  BasicDataPage: () => <h1>Só mais um passo</h1>,
 }));
 vi.mock("../ui/MfaPage", () => ({ MfaPage: ({ mode }: { mode: string }) => <h1>Código do celular ({mode})</h1> }));
 
@@ -108,14 +107,8 @@ describe("RequireRegistration", () => {
     renderApp();
     expect(screen.getByText("Complete seu cadastro")).toBeInTheDocument();
   });
-  it("cadastro antigo sem data de nascimento completa só o que falta", () => {
-    setAuth({ profile: { ...empresa, birthDate: null } });
-    renderApp();
-    expect(screen.getByText("Só mais um passo")).toBeInTheDocument();
-    expect(screen.queryByText("o app")).not.toBeInTheDocument();
-  });
-  it("admin com cadastro e data de nascimento vê o app", () => {
-    setAuth({ profile: { ...admin, registrationComplete: true, birthDate: "1990-01-01" } });
+  it("admin com cadastro vê o app", () => {
+    setAuth({ profile: { ...admin, registrationComplete: true } });
     renderApp();
     expect(screen.getByText("o app")).toBeInTheDocument();
   });

@@ -6,7 +6,7 @@
   entra na `main` é publicado sozinho). O `.workers.dev` ainda abre, mas
   as funções só aceitam chamadas do domínio.
 - **Banco:** Supabase "Laundry App" (`mxjdxstnhvczqedavuzv`), migrations
-  0001–0011 aplicadas na nuvem; 0012 (dados básicos) escrita e testada,
+  0001–0011 aplicadas na nuvem; 0012 (cadastro do admin + empresa) escrita e testada,
   falta `db push`.
 - **Emails:** Resend com o domínio verificado, remetente
   `nao-responda@grupomgrp.com.br` (funções e SMTP do Supabase).
@@ -28,10 +28,9 @@
 - **Modo claro** é o padrão.
 - **Marca "Sua Lavanderia 3D"** e menu da conta (clique no nome): Meus
   projetos, Meus orçamentos (em breve), Sair.
-- **Dados básicos de quem usa o app** (todos, admin inclusive): nome, data
-  de nascimento (idade), cargo da lista (ou "Outro") e a empresa ligada pelo
-  convite; aparecem no menu e em Meus dados. Cadastro antigo completa só
-  nascimento + cargo.
+- **Dados básicos de quem usa o app** (todos, admin inclusive): nome, cargo
+  (a pessoa escreve) e a empresa ligada pelo convite; aparecem no menu e em
+  Meus dados. Sem idade/data de nascimento.
 - **3D: parede lateral some** quando a câmera olha de fora dela.
 - **Vitrine de vidro**: Frente / Esquerda / Direita no painel Ambiente. Na
   lateral, a entrada fica no começo do vidro (junto da frente), a frente

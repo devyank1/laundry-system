@@ -3,7 +3,6 @@ import { useAuth } from "../auth/useAuth";
 import { formatCpf, formatPhone, isValidPhone } from "../lib/cpf";
 import { photoProblem, photoUrl, shrinkPhoto, uploadMyPhoto } from "../profile/photos";
 import { loadMyData, updateMyContact, type MyData } from "../profile/registration";
-import { ageFrom } from "../profile/basicData";
 import { JobTitleField } from "./JobTitleField";
 
 // "Meus dados": a pessoa troca telefone, cargo e foto. Nome e CPF só o admin
@@ -96,12 +95,6 @@ export function MyDataPanel({ onClose }: { onClose?: () => void }) {
             <dd>{data.fullName}</dd>
             <dt>CPF</dt>
             <dd>{formatCpf(data.cpf ?? "")}</dd>
-            {ageFrom(data.birthDate) !== null && (
-              <>
-                <dt>Idade</dt>
-                <dd>{ageFrom(data.birthDate)} anos</dd>
-              </>
-            )}
             {profile?.companyName && (
               <>
                 <dt>Empresa</dt>
@@ -109,7 +102,7 @@ export function MyDataPanel({ onClose }: { onClose?: () => void }) {
               </>
             )}
           </dl>
-          <p>Para corrigir nome, CPF ou data de nascimento, fale com o administrador.</p>
+          <p>Para corrigir nome ou CPF, fale com o administrador.</p>
           <form onSubmit={onSubmit} noValidate>
             <label>
               Telefone (com DDD)

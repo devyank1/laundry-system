@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 const mocks = vi.hoisted(() => ({
   uploadMyPhoto: vi.fn(async () => "u1/photo"),
   completeRegistration: vi.fn(async () => {}),
-  completeBasicData: vi.fn(async () => {}),
   refreshProfile: vi.fn(async () => {}),
   signOut: vi.fn(async () => {}),
   order: [] as string[],
@@ -15,7 +14,7 @@ vi.mock("../profile/photos", () => ({
   shrinkPhoto: async (f: File) => f,
   photoProblem: (f: File) => (f.size > 2 * 1024 * 1024 ? "A foto precisa ter até 2 MB." : null),
 }));
-vi.mock("../profile/registration", () => ({ completeRegistration: mocks.completeRegistration, completeBasicData: mocks.completeBasicData }));
+vi.mock("../profile/registration", () => ({ completeRegistration: mocks.completeRegistration }));
 vi.mock("../auth/useAuth", () => ({
   useAuth: () => ({
     profile: { id: "u1", role: "empresa", companyId: "c1", isOwner: false, active: true, fullName: "Ana Lima", registrationComplete: false, jobTitle: "Vendedora", companyName: "Lavanderia Azul" },
@@ -25,18 +24,17 @@ vi.mock("../auth/useAuth", () => ({
   }),
 }));
 
-import { BasicDataPage, CompleteRegistrationPage } from "./CompleteRegistrationPage";
+import { CompleteRegistrationPage } from "./CompleteRegistrationPage";
 
 function photo(bytes = 1000) {
   return new File([new Uint8Array(bytes)], "eu.jpg", { type: "image/jpeg" });
 }
 
-async function fill({ cpf = "529.982.247-25", withPhoto = true, file = photo(), birth = "1990-05-10" } = {}) {
+async function fill({ cpf = "529.982.247-25", withPhoto = true, file = photo() } = {}) {
   await userEvent.type(screen.getByLabelText(/nome completo/i), "Ana Lima");
   await userEvent.type(screen.getByLabelText(/cpf/i), cpf);
   await userEvent.type(screen.getByLabelText(/telefone/i), "11987654321");
-  if (birth) await userEvent.type(screen.getByLabelText(/data de nascimento/i), birth);
-  await userEvent.selectOptions(screen.getByLabelText("Cargo"), "Representante de vendas");
+  await userEvent.type(screen.getByLabelText("Cargo"), "Representante de vendas");
   if (withPhoto) await userEvent.upload(screen.getByLabelText(/foto/i), file);
   await userEvent.click(screen.getByRole("button", { name: /salvar e entrar/i }));
 }
@@ -67,10 +65,14 @@ describe("CompleteRegistrationPage", () => {
     expect(screen.getByText("Lavanderia Azul")).toBeInTheDocument();
   });
 
-  it("não envia sem data de nascimento", async () => {
+  it("não envia sem cargo", async () => {
     render(<CompleteRegistrationPage />);
-    await fill({ birth: "" });
-    expect(screen.getByRole("alert")).toHaveTextContent("Informe sua data de nascimento.");
+    await userEvent.type(screen.getByLabelText(/nome completo/i), "Ana Lima");
+    await userEvent.type(screen.getByLabelText(/cpf/i), "529.982.247-25");
+    await userEvent.type(screen.getByLabelText(/telefone/i), "11987654321");
+    await userEvent.upload(screen.getByLabelText(/foto/i), photo());
+    await userEvent.click(screen.getByRole("button", { name: /salvar e entrar/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Escreva seu cargo.");
     expect(mocks.completeRegistration).not.toHaveBeenCalled();
   });
 
@@ -112,7 +114,6 @@ describe("CompleteRegistrationPage", () => {
       phone: "(11) 98765-4321",
       jobTitle: "Representante de vendas",
       photoPath: "u1/photo",
-      birthDate: "1990-05-10",
     });
   });
 
@@ -121,17 +122,5 @@ describe("CompleteRegistrationPage", () => {
     render(<CompleteRegistrationPage />);
     await fill();
     expect(await screen.findByRole("alert")).toHaveTextContent("Este CPF já está em uso.");
-  });
-});
-
-describe("BasicDataPage (cadastro antigo completa o que falta)", () => {
-  it("cumprimenta pelo nome, já traz o cargo e salva nascimento + cargo", async () => {
-    mocks.completeBasicData.mockClear();
-    render(<BasicDataPage />);
-    expect(screen.getByRole("heading", { name: "Só mais um passo, Ana" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Qual cargo?")).toHaveValue("Vendedora");
-    await userEvent.type(screen.getByLabelText(/data de nascimento/i), "1988-02-20");
-    await userEvent.click(screen.getByRole("button", { name: /salvar e entrar/i }));
-    await vi.waitFor(() => expect(mocks.completeBasicData).toHaveBeenCalledWith({ birthDate: "1988-02-20", jobTitle: "Vendedora" }));
   });
 });

@@ -2,8 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../auth/useAuth";
 import { formatCpf, formatPhone, isValidCpf, isValidPhone } from "../lib/cpf";
 import { photoProblem, shrinkPhoto, uploadMyPhoto } from "../profile/photos";
-import { completeBasicData, completeRegistration } from "../profile/registration";
-import { birthDateProblem } from "../profile/basicData";
+import { completeRegistration } from "../profile/registration";
 import { JobTitleField } from "./JobTitleField";
 import { LogoMark } from "./icons";
 import "./statusPages.css";
@@ -19,7 +18,6 @@ export function CompleteRegistrationPage() {
   const [cpf, setCpf] = useState("");
   const [phone, setPhone] = useState("");
   const [jobTitle, setJobTitle] = useState("");
-  const [birthDate, setBirthDate] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,9 +34,7 @@ export function CompleteRegistrationPage() {
     if (!fullName.trim() || fullName.trim().split(/\s+/).length < 2) return "Digite seu nome completo.";
     if (!isValidCpf(cpf)) return "CPF inválido.";
     if (!isValidPhone(phone)) return "Telefone inválido. Use DDD + número.";
-    const birth = birthDateProblem(birthDate);
-    if (birth) return birth;
-    if (!jobTitle.trim()) return "Escolha seu cargo.";
+    if (!jobTitle.trim()) return "Escreva seu cargo.";
     if (!file) return "Envie uma foto sua.";
     return null;
   }
@@ -60,7 +56,7 @@ export function CompleteRegistrationPage() {
         return;
       }
       const photoPath = await uploadMyPhoto(profile.id, ready);
-      await completeRegistration({ fullName, cpf, phone, jobTitle, photoPath, birthDate });
+      await completeRegistration({ fullName, cpf, phone, jobTitle, photoPath });
       await refreshProfile();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível salvar. Tente novamente.");
@@ -88,10 +84,6 @@ export function CompleteRegistrationPage() {
           <label>
             Telefone (com DDD)
             <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder="(11) 98765-4321" />
-          </label>
-          <label>
-            Data de nascimento
-            <input type="date" autoComplete="bday" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
           </label>
           <JobTitleField value={jobTitle} onChange={setJobTitle} />
           <label>
@@ -122,50 +114,3 @@ function CompanyLine() {
   );
 }
 
-// Cadastro feito antes de pedirmos a data de nascimento: completa só o que falta.
-export function BasicDataPage() {
-  const { profile, signOut, refreshProfile } = useAuth();
-  const [birthDate, setBirthDate] = useState("");
-  const [jobTitle, setJobTitle] = useState(profile?.jobTitle ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    const p = birthDateProblem(birthDate) ?? (jobTitle.trim() ? null : "Escolha seu cargo.");
-    setError(p);
-    if (p) return;
-    setBusy(true);
-    try {
-      await completeBasicData({ birthDate, jobTitle });
-      await refreshProfile();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível salvar. Tente novamente.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="status-page">
-      <div className="status-card">
-        <LogoMark />
-        <h1>Só mais um passo{profile?.fullName ? `, ${profile.fullName.trim().split(/\s+/)[0]}` : ""}</h1>
-        <CompanyLine />
-        <p className="status-body">Confirme seu cargo e informe sua data de nascimento.</p>
-        <form className="status-form" onSubmit={onSubmit} noValidate>
-          <label>
-            Data de nascimento
-            <input type="date" autoComplete="bday" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-          </label>
-          <JobTitleField value={jobTitle} onChange={setJobTitle} />
-          {error && <p className="status-error" role="alert">{error}</p>}
-          <button type="submit" disabled={busy}>{busy ? "Salvando…" : "Salvar e entrar"}</button>
-        </form>
-        <button type="button" className="status-link status-link-button" onClick={() => void signOut()}>
-          Sair
-        </button>
-      </div>
-    </main>
-  );
-}

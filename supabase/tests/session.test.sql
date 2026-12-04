@@ -48,7 +48,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000005c1","s
 select claim_session('ua3');
 select is((select count(*)::int from catalog_machines), 0, 'empresa sem cadastro completo não lê catálogo');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000005c1","session_id":"aaaaaaaa-0000-0000-0000-000000000009","role":"authenticated"}';
-select throws_ok($$ select complete_registration('X', '529.982.247-25', '11987654321', 'Y', '00000000-0000-0000-0000-0000000005c1/photo', '1990-05-10') $$, '42501', null, 'cadastro com sessão antiga é recusado');
+select throws_ok($$ select complete_registration('X', '529.982.247-25', '11987654321', 'Y', '00000000-0000-0000-0000-0000000005c1/photo') $$, '42501', null, 'cadastro com sessão antiga é recusado');
 
 -- vendedor com cadastro completo: regra dos 5 minutos
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000005d1","session_id":"aaaaaaaa-0000-0000-0000-000000000004","role":"authenticated"}';
