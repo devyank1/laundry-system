@@ -12,7 +12,7 @@ import {
   TOTEM_SIZE_MM,
 } from "../engine/constants";
 import type { Layout, PlacedMachine } from "../engine/types";
-import { drywallFrame, fitSize, frontWallHidden, machineForwardOffset, rectCenter, roomWalls, sideWallHidden, wallYaw, type DrywallFrame } from "./placement";
+import { drywallFrame, fitSize, machineForwardOffset, mountedWall, rectCenter, roomWalls, wallHidden, wallYaw, type HideableWall, type DrywallFrame } from "./placement";
 import { storefrontFrame } from "./storefrontFrame";
 import { PLAN_COLORS } from "../viewer2d/planTheme";
 import { Chair } from "./models/Chair";
@@ -373,16 +373,15 @@ function Prewarmed({ visible, children }: { visible: boolean; children: ReactNod
   );
 }
 
-// Parede lateral que some quando a câmera está do lado de fora dela (ver
-// sideWallHidden). Fora do lote geral: ligar/desligar não refaz a loja toda.
-function SideWall({ side, roomW, roomD = 0, children }: { side: "left" | "right" | "front"; roomW: number; roomD?: number; children: ReactNode }) {
+// Parede lateral (ou a da frente, com vitrine lateral) que some com a câmera
+// quase de frente pra ela, por fora (wallHidden). Fora do lote geral:
+// ligar/desligar não refaz a loja toda.
+function SideWall({ side, roomW, roomD, children }: { side: HideableWall; roomW: number; roomD: number; children: ReactNode }) {
   const ref = useRef<Group>(null);
   useFrame(({ camera, gl }) => {
     const group = ref.current;
     if (!group) return;
-    const hidden =
-      side === "front" ? frontWallHidden(camera.position.z, roomD) : sideWallHidden(side, camera.position.x, roomW);
-    const visible = !hidden;
+    const visible = !wallHidden(side, camera.position.x, camera.position.z, roomW, roomD);
     if (group.visible === visible) return;
     group.visible = visible;
     gl.shadowMap.needsUpdate = true; // sombras estáticas: a parede saiu/voltou
@@ -390,6 +389,37 @@ function SideWall({ side, roomW, roomD = 0, children }: { side: "left" | "right"
   return (
     <group ref={ref} userData={{ noBatch: true }}>
       <StaticBatch>{children}</StaticBatch>
+    </group>
+  );
+}
+
+// O que fica preso numa parede (quadro, modem, ar-condicionado) some junto
+// com ela. A parede é descoberta pela posição do item (mountedWall).
+const mountBox = new Box3();
+function WallMounted({
+  walls,
+  roomW,
+  roomD,
+  children,
+}: {
+  walls: Record<HideableWall, boolean>;
+  roomW: number;
+  roomD: number;
+  children: ReactNode;
+}) {
+  const ref = useRef<Group>(null);
+  useFrame(({ camera, gl }) => {
+    const group = ref.current;
+    if (!group) return;
+    const wall = mountedWall(mountBox.setFromObject(group), roomW, roomD);
+    const hidden = wall !== null && walls[wall] && wallHidden(wall, camera.position.x, camera.position.z, roomW, roomD);
+    if (group.visible === !hidden) return;
+    group.visible = !hidden;
+    gl.shadowMap.needsUpdate = true;
+  });
+  return (
+    <group ref={ref} userData={{ noBatch: true }}>
+      {children}
     </group>
   );
 }
@@ -499,7 +529,7 @@ export function Scene({
           />
         )}
         {walls.left && (
-          <SideWall side="left" roomW={roomW}>
+          <SideWall side="left" roomW={roomW} roomD={roomD}>
             <Box
               position={[-ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
               size={[ROOM_WALL_THICKNESS, roomH, roomD]}
@@ -508,7 +538,7 @@ export function Scene({
           </SideWall>
         )}
         {walls.right && (
-          <SideWall side="right" roomW={roomW}>
+          <SideWall side="right" roomW={roomW} roomD={roomD}>
             <Box
               position={[roomW + ROOM_WALL_THICKNESS / 2, roomH / 2, roomD / 2]}
               size={[ROOM_WALL_THICKNESS, roomH, roomD]}
@@ -552,7 +582,9 @@ export function Scene({
           {layout.hydraulics && <Hydraulics layout={layout} hydraulics={layout.hydraulics} />}
           {layout.electrical && <Electrical layout={layout} electrical={layout.electrical} />}
         </group>
-        <PanelCorner layout={layout} />
+        <WallMounted walls={walls} roomW={roomW} roomD={roomD}>
+          <PanelCorner layout={layout} />
+        </WallMounted>
         {logo && <WallLogo layout={layout} logo={logo} />}
         {facade && (
           <group position={sf.position} rotation={[0, sf.rotationY, 0]}>
@@ -665,14 +697,16 @@ export function Scene({
               const yaw = wallYaw(furniture.acWall);
               const [cx, cz] = rectCenter(ac);
               return (
-                <group
-                  position={[cx, roomH - M(AC_CEILING_GAP_MM + AC_UNIT_HEIGHT_MM), cz]}
-                  rotation={[0, yaw, 0]}
-                >
-                  <FitBox size={fitSize(M(ac.width), M(AC_UNIT_HEIGHT_MM), M(ac.height), yaw)}>
-                    <SplitAC />
-                  </FitBox>
-                </group>
+                <WallMounted walls={walls} roomW={roomW} roomD={roomD}>
+                  <group
+                    position={[cx, roomH - M(AC_CEILING_GAP_MM + AC_UNIT_HEIGHT_MM), cz]}
+                    rotation={[0, yaw, 0]}
+                  >
+                    <FitBox size={fitSize(M(ac.width), M(AC_UNIT_HEIGHT_MM), M(ac.height), yaw)}>
+                      <SplitAC />
+                    </FitBox>
+                  </group>
+                </WallMounted>
               );
             })()}
           </>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout } from "../engine/layout";
 import type { CatalogMachine, ProjectState } from "../engine/types";
-import { drywallFrame, fitSize, frontWallHidden, logoPlacement, machineForwardOffset, roomWalls, sideWallHidden, wallYaw } from "./placement";
+import { drywallFrame, fitSize, logoPlacement, machineForwardOffset, mountedWall, roomWalls, wallHidden, wallYaw } from "./placement";
 
 const catalog: CatalogMachine[] = [
   { id: "sq-stack", brand: "Speed Queen", model: "Stack", type: "stack", widthMm: 683, depthMm: 794, heightMm: 1986 },
@@ -181,19 +181,55 @@ describe("logoPlacement", () => {
   });
 });
 
-describe("sideWallHidden (parede lateral some quando a câmera olha por fora dela)", () => {
+describe("wallHidden (parede some só com a câmera bem de lado)", () => {
   const roomW = 5;
-  it("câmera à esquerda da sala esconde só a parede esquerda", () => {
-    expect(sideWallHidden("left", -2, roomW)).toBe(true);
-    expect(sideWallHidden("right", -2, roomW)).toBe(false);
+  const roomD = 6;
+  // câmera a 8 m do centro da sala (2,5; 3), girando em volta dela
+  const at = (deg: number): [number, number] => [2.5 - 8 * Math.sin((deg * Math.PI) / 180), 3 + 8 * Math.cos((deg * Math.PI) / 180)];
+  it("de frente ou girando pouco, as laterais ficam", () => {
+    for (const deg of [0, 20, 45]) {
+      const [x, z] = at(deg);
+      expect(wallHidden("left", x, z, roomW, roomD)).toBe(false);
+      expect(wallHidden("right", x, z, roomW, roomD)).toBe(false);
+    }
   });
-  it("câmera à direita da sala esconde só a parede direita", () => {
-    expect(sideWallHidden("right", 7, roomW)).toBe(true);
-    expect(sideWallHidden("left", 7, roomW)).toBe(false);
+  it("quase de lado (passou de 60°), a parede daquele lado some", () => {
+    for (const deg of [62, 90, 118]) {
+      const [x, z] = at(deg);
+      expect(wallHidden("left", x, z, roomW, roomD)).toBe(true);
+      expect(wallHidden("right", x, z, roomW, roomD)).toBe(false);
+    }
+    const [x, z] = at(-90);
+    expect(wallHidden("right", x, z, roomW, roomD)).toBe(true);
   });
-  it("câmera de frente (entre as paredes) mostra as duas", () => {
-    expect(sideWallHidden("left", 2.5, roomW)).toBe(false);
-    expect(sideWallHidden("right", 2.5, roomW)).toBe(false);
+  it("câmera dentro da sala nunca esconde", () => {
+    expect(wallHidden("left", 0.5, 3, roomW, roomD)).toBe(false);
+  });
+  it("parede da frente: some só de frente pra ela", () => {
+    expect(wallHidden("front", 2.5, 11, roomW, roomD)).toBe(true);
+    const [x, z] = at(60);
+    expect(wallHidden("front", x, z, roomW, roomD)).toBe(false);
+  });
+});
+
+describe("mountedWall (o que está preso numa parede some junto)", () => {
+  const roomW = 5;
+  const roomD = 6;
+  const box = (minX: number, maxX: number, minZ: number, maxZ: number) => ({ min: { x: minX, z: minZ }, max: { x: maxX, z: maxZ } });
+  it("modem/quadro encostado na esquerda é da parede esquerda", () => {
+    expect(mountedWall(box(0, 0.12, 0.4, 0.9), roomW, roomD)).toBe("left");
+  });
+  it("ar-condicionado na direita é da parede direita", () => {
+    expect(mountedWall(box(4.75, 5, 2, 2.9), roomW, roomD)).toBe("right");
+  });
+  it("na frente (vitrine lateral)", () => {
+    expect(mountedWall(box(2, 2.9, 5.8, 6), roomW, roomD)).toBe("front");
+  });
+  it("no meio da sala ou no drywall do fundo: de parede nenhuma lateral", () => {
+    expect(mountedWall(box(2, 3, 2, 3), roomW, roomD)).toBeNull();
+    expect(mountedWall(box(1, 4, 0.9, 1.1), roomW, roomD)).toBeNull();
+    // ar no fundo, encostado no canto esquerdo: é da parede do fundo
+    expect(mountedWall(box(0.1, 1, 0, 0.25), roomW, roomD)).toBeNull();
   });
 });
 
@@ -203,9 +239,5 @@ describe("vitrine lateral nas paredes do 3D", () => {
   });
   it("vitrine à direita com fileira na esquerda", () => {
     expect(roomWalls({ orientation: "side", machineWall: "left", storefront: "right" })).toEqual({ back: true, left: false, right: false, front: true });
-  });
-  it("parede da frente some com a câmera na rua", () => {
-    expect(frontWallHidden(9, 6)).toBe(true);
-    expect(frontWallHidden(3, 6)).toBe(false);
   });
 });
