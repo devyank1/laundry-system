@@ -3,6 +3,7 @@ import { correctIdentity, listCompaniesWithTeams, type AdminCompany } from "../a
 import type { CompanyMember } from "../company/members";
 import { formatCpf, formatPhone, isValidCpf, normalizeCpf } from "../lib/cpf";
 import { photoUrl } from "../profile/photos";
+import { IconUsers } from "./icons";
 
 function Photo({ member }: { member: CompanyMember }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -16,7 +17,19 @@ function Photo({ member }: { member: CompanyMember }) {
       cancelled = true;
     };
   }, [member.photoPath]);
-  return url ? <img className="member-photo" src={url} alt={member.fullName ?? member.email ?? "Foto"} /> : null;
+  if (url) return <img className="cd-avatar" src={url} alt={member.fullName ?? member.email ?? "Foto"} />;
+  const label = member.fullName ?? member.email ?? "?";
+  const initials = label
+    .split(/[s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join("");
+  return (
+    <span className="cd-avatar" aria-hidden="true">
+      {initials || "?"}
+    </span>
+  );
 }
 
 function MemberRow({ member, onSaved }: { member: CompanyMember; onSaved: () => Promise<void> }) {
@@ -49,40 +62,51 @@ function MemberRow({ member, onSaved }: { member: CompanyMember; onSaved: () => 
     }
   }
 
+  const contact = [
+    member.fullName && member.email,
+    member.cpf && `CPF ${formatCpf(member.cpf)}`,
+    member.phone && `Tel. ${formatPhone(member.phone)}`,
+  ].filter(Boolean);
+
   return (
-    <li className="member-row">
+    <li>
       <Photo member={member} />
-      <div>
+      <div className="cd-row-main">
         <strong>{member.fullName ?? member.email ?? "Sem nome"}</strong>
-        {member.jobTitle && <span> — {member.jobTitle}</span>}
-        {member.isOwner && <span> (dono)</span>}
-        {!member.active && <span> (revogado)</span>}
-        {member.active && !member.registered && <span> — Cadastro pendente</span>}
-        {member.email && <div>{member.email}</div>}
-        {member.cpf && <div>CPF {formatCpf(member.cpf)}</div>}
-        {member.phone && <div>Tel. {formatPhone(member.phone)}</div>}
-        {editing ? (
-          <form onSubmit={onSubmit} noValidate>
-            <label>
-              Nome completo
-              <input value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label>
-              CPF
-              <input inputMode="numeric" value={cpf} onChange={(e) => setCpf(formatCpf(e.target.value))} />
-            </label>
-            {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={busy}>Salvar</button>
-            <button type="button" onClick={() => setEditing(false)}>Cancelar</button>
+        {member.jobTitle && <span className="cd-muted">{member.jobTitle}</span>}
+        {contact.length > 0 && <span className="cd-muted">{contact.join(" · ")}</span>}
+        {(member.isOwner || !member.active || !member.registered) && (
+          <div className="cd-badges">
+            {member.isOwner && <span className="cd-badge cd-badge-primary">Dono</span>}
+            {!member.active && <span className="cd-badge cd-badge-danger">Revogado</span>}
+            {member.active && !member.registered && <span className="cd-badge cd-badge-warn">Cadastro pendente</span>}
+          </div>
+        )}
+        {editing && (
+          <form onSubmit={onSubmit} noValidate className="cd-row-form">
+            <div className="cd-grid">
+              <label>
+                Nome completo
+                <input value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label>
+                CPF
+                <input inputMode="numeric" value={cpf} onChange={(e) => setCpf(formatCpf(e.target.value))} />
+              </label>
+            </div>
+            {error && <p role="alert" className="cd-error">{error}</p>}
+            <div className="cd-actions cd-actions-start">
+              <button type="button" className="cd-btn-ghost" onClick={() => setEditing(false)}>Cancelar</button>
+              <button type="submit" className="cd-btn" disabled={busy}>Salvar</button>
+            </div>
           </form>
-        ) : (
-          member.registered && (
-            <button type="button" onClick={() => setEditing(true)}>
-              Corrigir nome/CPF
-            </button>
-          )
         )}
       </div>
+      {!editing && member.registered && (
+        <button type="button" className="cd-btn-ghost" onClick={() => setEditing(true)}>
+          Corrigir nome/CPF
+        </button>
+      )}
     </li>
   );
 }
@@ -105,21 +129,28 @@ export function AdminTeamsPanel() {
   }, [reload]);
 
   return (
-    <section aria-label="Empresas e equipes">
-      <h3>Empresas e equipes</h3>
-      {error && <p role="alert">{error}</p>}
-      {companies.map((c) => (
-        <details key={c.id}>
-          <summary>
-            <span>{c.name}</span> <span>({c.members.filter((m) => m.active).length} ativos)</span>
-          </summary>
-          <ul>
-            {c.members.map((m) => (
-              <MemberRow key={m.id} member={m} onSaved={reload} />
-            ))}
-          </ul>
-        </details>
-      ))}
+    <section aria-label="Empresas e equipes" className="cd-card">
+      <h3 className="cd-title">
+        <IconUsers />
+        Empresas e equipes
+        <span className="cd-count">{companies.length}</span>
+      </h3>
+      {error && <p role="alert" className="cd-error">{error}</p>}
+      <div>
+        {companies.map((c) => (
+          <details key={c.id} className="cd-company">
+            <summary>
+              <span>{c.name}</span>
+              <span className="cd-count">{c.members.filter((m) => m.active).length} ativos</span>
+            </summary>
+            <ul>
+              {c.members.map((m) => (
+                <MemberRow key={m.id} member={m} onSaved={reload} />
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
     </section>
   );
 }

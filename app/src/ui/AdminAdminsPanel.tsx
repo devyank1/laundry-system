@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { listAdmins, type AdminAccount } from "../admin/admins";
 import { invokeEdgeFunction } from "../lib/edgeFunctions";
+import { IconShield } from "./icons";
 
 // Admin convida outro admin: a pessoa recebe email e define a própria senha.
 // A Edge Function reconfirma no servidor que quem chama é admin.
@@ -46,26 +47,38 @@ export function AdminAdminsPanel() {
   }
 
   return (
-    <section aria-label="Administradores">
-      <h3>Administradores</h3>
+    <section aria-label="Administradores" className="cd-card">
+      <h3 className="cd-title">
+        <IconShield />
+        Administradores
+        <span className="cd-count">{admins.length}</span>
+      </h3>
       <ul>
         {admins.map((a) => (
           <li key={a.id}>
-            <span>{a.email ?? "(sem email)"}</span> · desde {new Date(a.createdAt).toLocaleDateString("pt-BR")}
+            <span className="cd-avatar" aria-hidden="true">
+              {(a.email ?? "?").charAt(0).toUpperCase()}
+            </span>
+            <div className="cd-row-main">
+              <strong>{a.email ?? "(sem email)"}</strong>
+              <span className="cd-muted">Admin desde {new Date(a.createdAt).toLocaleDateString("pt-BR")}</span>
+            </div>
           </li>
         ))}
       </ul>
-      <form onSubmit={onSubmit} className="dialog-form">
-        <label>
-          Email do novo admin
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <p>Admin tem acesso total: vê e edita todas as empresas, clientes e o catálogo.</p>
-        {error && <p role="alert">{error}</p>}
-        {success && <p role="status">{success}</p>}
-        <button type="submit" disabled={busy}>
-          Convidar admin
-        </button>
+      <form onSubmit={onSubmit}>
+        <div className="cd-inline">
+          <label className="cd-field">
+            Email do novo admin
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@empresa.com" />
+          </label>
+          <button type="submit" className="cd-btn" disabled={busy}>
+            Convidar admin
+          </button>
+        </div>
+        <p className="cd-hint">Admin tem acesso total: vê e edita todas as empresas, clientes e o catálogo.</p>
+        {error && <p role="alert" className="cd-error">{error}</p>}
+        {success && <p role="status" className="cd-notice">{success}</p>}
       </form>
     </section>
   );

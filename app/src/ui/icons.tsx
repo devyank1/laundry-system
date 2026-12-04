@@ -163,3 +163,43 @@ export function LogoMark() {
     </svg>
   );
 }
+
+export const IconBuilding = () => (
+  <Svg>
+    <rect x="4" y="3" width="16" height="18" rx="2" />
+    <path d="M9 21v-4h6v4M8 7h2M14 7h2M8 11h2M14 11h2" />
+  </Svg>
+);
+
+export const IconShield = () => (
+  <Svg>
+    <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" />
+    <path d="M9 12l2 2 4-4" />
+  </Svg>
+);
+
+export const IconUsers = () => (
+  <Svg>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5" />
+    <path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c2 .8 3.2 2.6 3.5 5.2" />
+  </Svg>
+);
+
+export const IconUpload = () => (
+  <Svg>
+    <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+  </Svg>
+);
+
+export const IconPlus = () => (
+  <Svg>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+export const IconTrash = () => (
+  <Svg>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Svg>
+);

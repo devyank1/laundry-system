@@ -36,11 +36,11 @@ function useDropdown() {
   return { open, setOpen, ref };
 }
 
-function Avatar({ name, photo, size = 32 }: { name: string; photo: string | null; size?: number }) {
+function Avatar({ name, photo, size = 42 }: { name: string; photo: string | null; size?: number }) {
   return photo ? (
     <img className="avatar" src={photo} alt="" width={size} height={size} />
   ) : (
-    <span className="avatar avatar-initials" style={{ width: size, height: size }} aria-hidden="true">
+    <span className="avatar avatar-initials" style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }} aria-hidden="true">
       {initials(name)}
     </span>
   );
@@ -177,7 +177,7 @@ export function UserMenu({ name, subtitle, photoPath, onProjects, onSignOut }: U
       {open && (
         <div className="topbar-menu topbar-user-menu" role="menu" aria-label="Minha conta">
           <div className="topbar-user-card">
-            <Avatar name={name} photo={photo} size={48} />
+            <Avatar name={name} photo={photo} size={64} />
             <div className="topbar-card-text">
               <b>{name}</b>
               <small>{subtitle}</small>
