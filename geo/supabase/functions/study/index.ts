@@ -17,6 +17,8 @@ function sameSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 
+const DAILY_LIMIT = Number(Deno.env.get("GEO_DAILY_LIMIT") ?? 30);
+
 const VERDICTS: Feedback[] = ["nao_existe", "direto", "indireto", "industrial"];
 
 Deno.serve(async (req) => {
@@ -41,6 +43,13 @@ Deno.serve(async (req) => {
 
   const invalid = validateRequest(body);
   if (invalid) return json(400, { error: invalid });
+
+  // Limite diário por empresa (o app manda quem é em x-geo-client).
+  const client = (req.headers.get("x-geo-client") ?? "").slice(0, 80);
+  if (!client) return json(400, { error: "Cliente não informado." });
+  const { data: allowed, error: quotaError } = await db.rpc("take_study_quota", { p_client: client, p_limit: DAILY_LIMIT });
+  if (quotaError) return json(500, { error: "Não foi possível montar o estudo agora. Tente de novo." });
+  if (!allowed) return json(429, { error: `Limite de ${DAILY_LIMIT} estudos por dia atingido. Amanhã libera de novo.` });
 
   const deps: StudyDeps = {
     fetch,
