@@ -18,9 +18,11 @@ import {
   cellStats,
   classifyEstablishment,
   householdKind,
+  normalizeText,
   parseCsvLine,
   popPerHousehold,
   setorKey,
+  streetPoints,
   type Household,
   type PlaceKind,
 } from "./transform.ts";
@@ -136,12 +138,14 @@ async function main() {
   const col = Object.fromEntries(header.map((h, i) => [h, i]));
 
   const households: Household[] = [];
+  const addresses: { tipo: string; titulo: string; nome: string; numero: string; lat: number; lng: number }[] = [];
   const places: { kind: PlaceKind; name: string | null; lat: number; lng: number; id: string; setor: string }[] = [];
   for (const line of lines) {
     const f = line.split(";");
     const lat = Number(f[col.LATITUDE]);
     const lng = Number(f[col.LONGITUDE]);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
+    addresses.push({ tipo: f[col.NOM_TIPO_SEGLOGR], titulo: f[col.NOM_TITULO_SEGLOGR], nome: f[col.NOM_SEGLOGR], numero: f[col.NUM_ENDERECO], lat, lng });
     const setor = setorKey(f[col.COD_SETOR]);
     const especie = f[col.COD_ESPECIE];
     const kind = householdKind(especie, f[col.COD_TIPO_ESPECI]);
@@ -154,6 +158,7 @@ async function main() {
     if (placeKind) places.push({ kind: placeKind, name: name || null, lat, lng, id: f[col.COD_UNICO_ENDERECO], setor });
   }
 
+  const streets = streetPoints(addresses);
   const cells = aggregateCells(households, setores.pop, setores.cityAvg);
   const stats = cellStats(cells);
   const apartments = households.filter((h) => h.kind === "apartments").length;
@@ -171,14 +176,22 @@ async function main() {
       );
     }
     await client.query(
-      `insert into public.municipalities (code, name, uf, loaded_at, households, apartments, cell_households_median, cell_households_p90)
-       values ($1,$2,$3, now(), $4,$5,$6,$7)
-       on conflict (code) do update set name = excluded.name, uf = excluded.uf, loaded_at = now(),
+      `insert into public.municipalities (code, name, name_norm, uf, loaded_at, households, apartments, cell_households_median, cell_households_p90)
+       values ($1,$2,$8,$3, now(), $4,$5,$6,$7)
+       on conflict (code) do update set name = excluded.name, name_norm = excluded.name_norm, uf = excluded.uf, loaded_at = now(),
          households = excluded.households, apartments = excluded.apartments,
          cell_households_median = excluded.cell_households_median, cell_households_p90 = excluded.cell_households_p90`,
-      [code, setores.name, uf, households.length, apartments, stats.median, stats.p90],
+      [code, setores.name, uf, households.length, apartments, stats.median, stats.p90, normalizeText(setores.name)],
     );
     await client.query("delete from public.res_cells where municipality = $1", [code]);
+    await client.query("delete from public.street_points where municipality = $1", [code]);
+    await insertBatches(
+      client,
+      "street_points",
+      ["municipality", "street", "street_label", "number", "geom"],
+      streets.map((s) => [code, s.street, s.street_label, s.number, `SRID=4326;POINT(${s.lng} ${s.lat})`]),
+      4,
+    );
     await client.query("delete from public.places where municipality = $1 and source_id = 'ibge_cnefe_2022'", [code]);
     await insertBatches(
       client,
@@ -209,6 +222,7 @@ async function main() {
       households: households.length,
       apartments,
       cells: cells.length,
+      street_points: streets.length,
       cell_median: stats.median,
       cell_p90: stats.p90,
       places: byKind,

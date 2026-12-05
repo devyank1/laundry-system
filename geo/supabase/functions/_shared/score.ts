@@ -91,10 +91,11 @@ function competition(f: StudyFacts): ScorePart {
 function demand(f: StudyFacts): ScorePart {
   const theoreticalCells = (Math.PI * (f.radiusM / 1000) ** 2) / CELL_AREA_KM2;
   const avg = f.area.households / Math.max(1, theoreticalCells);
-  const p90 = Math.max(1, f.city.cell_households_p90);
+  // Referência: 1,5 × o percentil 90 da cidade, para áreas densas não empatarem em 100.
+  const ref = 1.5 * Math.max(1, f.city.cell_households_p90);
   const aptShare = f.area.households > 0 ? f.area.apartments / f.area.households : 0;
   const cityApt = f.city.households > 0 ? f.city.apartments / f.city.households : 0;
-  const score = clamp(Math.min(100, (100 * avg) / p90) + 25 * (aptShare - cityApt));
+  const score = clamp(Math.min(100, (100 * avg) / ref) + 25 * (aptShare - cityApt));
   const median = Math.max(1, f.city.cell_households_median);
   const ratio = avg / median;
   return {
