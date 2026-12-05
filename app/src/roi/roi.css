@@ -927,3 +927,159 @@
     grid-column: auto;
   }
 }
+
+/* ---------- Campos editáveis (ROI e Conectividade) ----------
+   Rótulo, caixa e dica ocupam linhas compartilhadas da grade: caixas da
+   mesma linha ficam alinhadas mesmo quando um rótulo quebra em duas linhas.
+   Colunas de largura fixa mínima, sem esticar uma caixa sozinha pela
+   largura toda do cartão. */
+
+.roi .roi-grid {
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 16px 16px;
+}
+
+.roi .roi-grid > .roi-field {
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: 6px;
+  align-content: stretch;
+}
+
+.roi .roi-grid > .roi-field > .roi-label {
+  align-self: end;
+}
+
+.roi .roi-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.roi .roi-label b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.roi .roi-hint {
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--text-subtle, var(--text-muted));
+}
+
+.roi .roi-input {
+  height: 38px;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.roi .roi-input:hover {
+  border-color: var(--text-subtle, var(--border-strong));
+}
+
+.roi .roi-input:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.roi .roi-input input {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.roi .roi-input input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.roi .roi-unit {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-subtle, var(--text-muted));
+}
+
+.roi .roi-name-input,
+.roi .roi-card select {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 14px;
+}
+
+/* Nº de bocas na tabela: caixa curta, alinhada à direita da coluna. */
+.roi .roi-table .roi-name-input {
+  width: 92px;
+  text-align: right;
+  font-weight: 500;
+}
+
+/* Equipamentos: nome, preço, quantidade e subtotal em colunas fixas. */
+.roi .roi-row {
+  grid-template-columns: minmax(200px, 1fr) 190px 120px 130px;
+  gap: 16px;
+}
+
+.roi .roi-row .roi-field {
+  gap: 6px;
+}
+
+.roi input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 720px) {
+  .roi .roi-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .roi .roi-row .roi-sub {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A caixa é o .roi-input; o <input> de dentro não desenha borda própria
+   (vence o estilo geral de ".app section input"). */
+.app .roi .roi-input input[type="text"],
+.app .roi .roi-input input[type="text"]:hover,
+.app .roi .roi-input input[type="text"]:focus {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.app .roi .roi-name-input,
+.app .roi .roi-card select {
+  height: 38px;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 14px;
+}
+
+.roi .roi-row .roi-sub {
+  align-self: end;
+  line-height: 38px;
+}

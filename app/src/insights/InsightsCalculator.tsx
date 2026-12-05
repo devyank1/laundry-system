@@ -20,15 +20,18 @@ function Text({
   onChange: (v: string) => void;
   inputMode?: "decimal" | "numeric";
 }) {
+  // "(R$)" sai do rótulo visível e vira prefixo dentro da caixa; o nome
+  // acessível continua o rótulo completo.
+  const money = label.endsWith(" (R$)");
+  const visible = money ? label.slice(0, -" (R$)".length) : label;
   return (
     <label className="roi-field">
-      <span>
-        {label}
-        {hint && <small> — {hint}</small>}
-      </span>
+      <span className="roi-label">{visible}</span>
       <span className="roi-input">
+        {money && <em className="roi-unit">R$</em>}
         <input type="text" inputMode={inputMode} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
       </span>
+      {hint && <small className="roi-hint">{hint}</small>}
     </label>
   );
 }
@@ -212,7 +215,9 @@ export function InsightsCalculator() {
           <Text label="Custo por visita técnica (R$)" value={s.visitcost} onChange={(v) => s.setField("visitcost", v)} />
           <Text label="Dias de máquina parada por problema" value={s.downdays} onChange={(v) => s.setField("downdays", v)} />
           <label className="roi-field">
-            <span>Problemas resolvíveis remotamente (reset / diagnóstico): {r.pctShown}%</span>
+            <span className="roi-label">
+              Resolvidos remotamente (reset / diagnóstico): <b>{r.pctShown}%</b>
+            </span>
             <input type="range" min={0} max={100} step={5} aria-label="Problemas resolvíveis remotamente" value={s.pct} onChange={(e) => s.setField("pct", e.target.value)} />
           </label>
         </div>
