@@ -1,6 +1,6 @@
 # Geolocalizador de ponto (estudo de localização) — design
 
-Data: 2026-12-05 · Status: rascunho para aprovação
+Data: 2026-12-05 · Status: aprovado em 2026-12-05 (com Google Places na v1)
 
 ## Por quê
 
@@ -30,7 +30,6 @@ bases públicas, tratadas por nós, com custo perto de zero até haver vendas.
 - Mapa de calor da cidade sugerindo regiões (o vendedor sempre parte de endereços).
 - IA (resumo em texto do estudo pode vir depois).
 - Apto (lançamentos): pendente de preço com o comercial deles.
-- Google Places: pode entrar depois para achar lavanderias sem CNPJ próprio.
 - Contagem real de carros e pedestres: não existe barata no Brasil (ver "Movimento").
 - TomTom Traffic Stats: vendido por km com contrato (~£14 mil por pacote).
 
@@ -84,7 +83,8 @@ Processo mensal (GitHub Actions agendado)
 
 | Base | Fonte | O que guardamos | Atualização |
 |---|---|---|---|
-| Concorrentes | CNPJ aberto da Receita (via Base dos Dados) | Estabelecimentos **ativos** com CNAE 9601-7/01 (Lavanderias); também 9601-7/02 e 9601-7/03 marcados como "relacionado". CNPJ, nome fantasia, endereço comercial, data de abertura, coordenada | Mensal |
+| Concorrentes (cadastro) | CNPJ aberto da Receita (via Base dos Dados) | Estabelecimentos **ativos** com CNAE 9601-7/01 (Lavanderias) como atividade **principal ou secundária**; 9601-7/02 e 9601-7/03 marcados como "relacionado". CNPJ, nome fantasia, endereço comercial, data de abertura, coordenada | Mensal |
+| Concorrentes (funcionando) | Google Places (Nearby Search) | Na hora, raio do estudo: lavanderias com status de funcionamento, nº e data das avaliações, tipo; cruzadas com o CNPJ | Na hora, cache de 30 dias |
 | Moradias | IBGE Censo 2022 por setor censitário | Por setor: centróide, área, população, domicílios, moradores por domicílio; % apartamento quando houver | Fixo (Censo) |
 | Casas × apartamentos | IBGE CNEFE 2022 (endereços com coordenadas) | Para cada endereço residencial: coordenada e espécie/tipo (casa, apartamento) — **agregado** por setor e por célula de grade; não guardamos endereço individual | Fixo |
 | Estudantes | INEP Censo Escolar e Censo da Educação Superior | Escolas e campi com coordenada e nº de matrículas | Anual |
@@ -97,6 +97,23 @@ CNEFE (que tem coordenada por endereço). Sem casamento exato: centróide do CEP
 ou da face de quadra, com a precisão marcada ("aproximada"). Sem nada:
 geocodificação por serviço externo como último recurso.
 
+## Concorrentes verdadeiros
+
+O CNAE 9601-7/01 mistura autosserviço (concorrente direto), lavanderia
+tradicional (indireto), industrial (não concorre), empresas paradas e deixa de
+fora unidades com CNPJ da matriz em outra cidade. Camadas:
+
+1. CNPJ (principal ou secundária, ativa).
+2. Google Places no raio: confirma funcionamento (aberto, avaliações recentes)
+   e acha unidades sem CNPJ local. Casamento CNPJ × Places por nome e distância.
+3. OSM: `shop=laundry`, `self_service=yes` como complemento.
+4. Lista de marcas de autosserviço (rede/franquia) reconhecidas pelo nome.
+5. Classificação: **Direto** (autosserviço), **Indireto** (tradicional),
+   **Não confirmado** (só CNPJ, sem sinal de funcionamento), **Ignorado**
+   (industrial/hospitalar/hotelaria). Pesos na nota: 1 / 0,5 / 0,25 / 0.
+6. Correção do vendedor ("não existe mais", "é autosserviço"), guardada no
+   geolocalizador e aplicada nos próximos estudos.
+
 ## O estudo
 
 Entrada: 1 a 3 endereços (texto com autocompletar), município, raio
@@ -105,7 +122,8 @@ Entrada: 1 a 3 endereços (texto com autocompletar), município, raio
 Para cada endereço:
 
 1. **Concorrência**: lavanderias num raio de 500 m e de 1 km, com distância,
-   nome fantasia e "aberta desde". Mapa com os pinos.
+   nome, classificação (direto/indireto/não confirmado), "aberta desde" e
+   avaliações. Mapa com os pinos.
 2. **Demanda (moradias)**: domicílios e população estimados no raio (soma dos
    setores ponderada pela área do setor dentro do círculo); % em apartamento;
    densidade comparada à mediana do município.
@@ -158,6 +176,8 @@ em dd/mm/aaaa".
 - BigQuery: modo sandbox / cota grátis de 1 TB de consulta por mês; a extração
   mensal deve gastar dezenas de GB.
 - TomTom Traffic Flow: cota grátis mensal; cache evita repetir consultas.
+- Google Places: cota grátis mensal por SKU (confirmar números na configuração);
+  1 busca por endereço, cache de 30 dias. Conta Google Cloud pede cartão.
 - OSM Overpass e tiles: grátis, com limites de uso; cache de 30 dias.
 
 ## Riscos e pontos a verificar no plano
