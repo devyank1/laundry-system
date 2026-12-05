@@ -45,8 +45,9 @@ function NumInput({
   }
   return (
     <label className="roi-field">
-      {shortLabel !== "" && <span>{shortLabel ?? label}</span>}
+      {shortLabel !== "" && <span className="roi-label">{shortLabel ?? label}</span>}
       <span className="roi-input">
+        {suffix === "R$" && <em className="roi-unit">R$</em>}
         <input
           type="text"
           inputMode="decimal"
@@ -59,7 +60,7 @@ function NumInput({
             onChange(min !== undefined ? Math.max(min, v) : v);
           }}
         />
-        {suffix && <em>{suffix}</em>}
+        {suffix && suffix !== "R$" && <em className="roi-unit">{suffix}</em>}
       </span>
     </label>
   );
