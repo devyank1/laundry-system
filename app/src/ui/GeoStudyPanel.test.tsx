@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { AddressResult } from "../geo/geoStudy";
+
+const runGeoStudy = vi.fn();
+const sendCompetitorFeedback = vi.fn();
+vi.mock("../geo/geoStudy", async (orig) => ({
+  ...(await orig<typeof import("../geo/geoStudy")>()),
+  runGeoStudy: (...a: unknown[]) => runGeoStudy(...a),
+  sendCompetitorFeedback: (...a: unknown[]) => sendCompetitorFeedback(...a),
+}));
+vi.mock("./GeoStudyMap", () => ({ GeoStudyMap: () => <div data-testid="map" /> }));
+
+import { GeoStudyPanel } from "./GeoStudyPanel";
+
+function result(over: Partial<AddressResult> = {}): AddressResult {
+  return {
+    input: "Av. Bady Bassitt, 4000",
+    status: "ok",
+    location: { lat: -20.8, lng: -49.38, label: "AVENIDA BADY BASSITT, 4005 · São José do Rio Preto/SP" },
+    city: { code: 3549805, name: "São José do Rio Preto", uf: "SP" },
+    score: {
+      total: 93,
+      missing: [],
+      parts: [
+        { key: "concorrencia", title: "Concorrência", score: 87, weight: 0.35, reasons: ["1 lavanderia não confirmada a menos de 500 m (pesa pouco)"] },
+        { key: "demanda", title: "Moradias em volta", score: 100, weight: 0.35, reasons: ["≈ 3.436 domicílios no raio"] },
+        { key: "movimento", title: "Movimento da rua", score: 87, weight: 0.2, label: "Alto", reasons: ["Endereço em avenida principal"] },
+      ],
+    },
+    area: { households: 3436, houses: 900, apartments: 2536, pop_est: 5341 },
+    competitors: [{ key: "lavanderia in casa@-20.8,-49.3", name: "LAVANDERIA IN CASA", lat: -20.8, lng: -49.38, dist_m: 462, class: "nao_confirmado", sources: ["ibge_cnefe_2022"], reviews: null, rating: null }],
+    movement: { roadClass: "primary", roadName: null, magnets: 6, congestion: null },
+    students: { superior: 1, schools: 14 },
+    points: [],
+    warnings: [],
+    sources: [{ id: "ibge_cnefe_2022", name: "CNEFE, Censo 2022", publisher: "IBGE", url: "https://ibge", license: "pública", ref_date: "2022-07-31", loaded_at: null }],
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  runGeoStudy.mockReset();
+  sendCompetitorFeedback.mockReset().mockResolvedValue(undefined);
+});
+
+describe("GeoStudyPanel", () => {
+  it("manda cidade, até 3 endereços preenchidos e o raio", async () => {
+    runGeoStudy.mockResolvedValue([result()]);
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "São José do Rio Preto - SP");
+    await userEvent.type(screen.getByLabelText("Endereço 1"), "Av. Bady Bassitt, 4000");
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar endereço" }));
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar endereço" }));
+    expect(screen.getByRole("button", { name: "Adicionar endereço" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Endereço 3"), "  Rua X, 10 ");
+    await userEvent.click(screen.getByLabelText(/1 km/));
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    expect(runGeoStudy).toHaveBeenCalledWith({
+      city: "São José do Rio Preto - SP",
+      radius: 1000,
+      addresses: [{ text: "Av. Bady Bassitt, 4000" }, { text: "Rua X, 10" }],
+    });
+  });
+
+  it("não envia sem cidade ou sem endereço", async () => {
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    expect(await screen.findByText(/Informe a cidade e pelo menos um endereço/)).toBeInTheDocument();
+    expect(runGeoStudy).not.toHaveBeenCalled();
+  });
+
+  it("mostra nota, partes explicadas, concorrentes, melhor opção e fontes", async () => {
+    runGeoStudy.mockResolvedValue([
+      result(),
+      result({ input: "Rua Calma, 300", location: { lat: -20.8, lng: -49.3, label: "RUA CALMA, 280" }, score: { total: 42, missing: [], parts: [] }, competitors: [] }),
+    ]);
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
+    await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+
+    const best = await screen.findByRole("article", { name: /AVENIDA BADY BASSITT/ });
+    expect(within(best).getByText("93")).toBeInTheDocument();
+    expect(within(best).getByText("Melhor opção")).toBeInTheDocument();
+    expect(within(best).getByText(/3.436 domicílios/)).toBeInTheDocument();
+    expect(within(best).getByText("Alto")).toBeInTheDocument();
+    expect(within(best).getByText("LAVANDERIA IN CASA")).toBeInTheDocument();
+    expect(within(best).getByText("Não confirmado")).toBeInTheDocument();
+    const other = screen.getByRole("article", { name: /RUA CALMA/ });
+    expect(within(other).queryByText("Melhor opção")).not.toBeInTheDocument();
+    expect(within(other).getByText(/Nenhuma lavanderia/)).toBeInTheDocument();
+    expect(screen.getByText(/CNEFE, Censo 2022/)).toBeInTheDocument();
+    expect(screen.getByText(/estimativa/i)).toBeInTheDocument();
+  });
+
+  it("endereço não encontrado aparece com aviso, sem nota", async () => {
+    runGeoStudy.mockResolvedValue([
+      result({ input: "Rua Inexistente", status: "endereco_nao_encontrado", score: null, location: null, competitors: [], warnings: ["Endereço não encontrado. Confira rua, número e cidade."] }),
+    ]);
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
+    await userEvent.type(screen.getByLabelText("Endereço 1"), "Rua Inexistente");
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    const card = await screen.findByRole("article", { name: /Rua Inexistente/ });
+    expect(within(card).getByText(/Endereço não encontrado/)).toBeInTheDocument();
+    expect(within(card).queryByText("/100")).not.toBeInTheDocument();
+  });
+
+  it("erro do servidor aparece com a mensagem amigável", async () => {
+    runGeoStudy.mockRejectedValue(new Error("Limite de 30 estudos por dia atingido."));
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
+    await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Limite de 30 estudos");
+  });
+
+  it("vendedor corrige um concorrente", async () => {
+    runGeoStudy.mockResolvedValue([result()]);
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
+    await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    await userEvent.selectOptions(await screen.findByLabelText("Corrigir LAVANDERIA IN CASA"), "nao_existe");
+    expect(sendCompetitorFeedback).toHaveBeenCalledWith("lavanderia in casa@-20.8,-49.3", "nao_existe");
+    expect(await screen.findByText("Não concorre")).toBeInTheDocument();
+    expect(screen.getByText(/vale para os próximos estudos/)).toBeInTheDocument();
+  });
+});
