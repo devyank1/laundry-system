@@ -53,7 +53,7 @@ export interface AddressResult {
 }
 
 export interface StudyRequest {
-  addresses: { text: string }[];
+  addresses: ({ text: string } | { lat: number; lng: number })[];
   radius: 500 | 1000;
   city: string;
 }

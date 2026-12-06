@@ -130,7 +130,7 @@ export function App() {
 
   return (
     // ROI e Conectividade não usam os parâmetros da planta: sem barra lateral.
-    <div className={wideTab ? "app app-wide" : "app"}>
+    <div className={tab === "ponto" ? "app app-wide app-fill" : wideTab ? "app app-wide" : "app"}>
       <header className="topbar">
         <div className="brand">
           <LogoMark />

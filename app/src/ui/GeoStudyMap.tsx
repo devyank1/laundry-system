@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { AddressResult, CompetitorClass } from "../geo/geoStudy";
 
 // Mapa do estudo: MapLibre com o mapa gratuito do OpenFreeMap (sem chave).
-// É a tela principal do estudo: raios, concorrentes, mancha de moradias e
-// escolas viram camadas que se ligam e desligam. A biblioteca carrega sob demanda.
+// É a tela principal do estudo: raios, população no raio, concorrentes e escolas
+// viram camadas que se ligam e desligam. Também serve para marcar o ponto da
+// lavanderia com um clique. A biblioteca carrega sob demanda.
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 export const ADDRESS_COLORS = ["#2563eb", "#7c3aed", "#0d9488"];
 const CLASS_COLOR: Record<CompetitorClass, string> = {
@@ -16,10 +17,15 @@ const BRAZIL: [number, number] = [-51.9, -14.2];
 
 export interface MapLayers {
   raios: boolean;
+  populacao: boolean;
   concorrentes: boolean;
-  moradias: boolean;
   pontos: boolean;
 }
+
+export type LatLng = { lat: number; lng: number };
+
+/** Texto da população estimada dentro do raio. */
+export const fmtPeople = (n: number) => `≈ ${Math.round(n).toLocaleString("pt-BR")} pessoas`;
 
 /** Polígono aproximado de um círculo (para mostrar o raio). */
 export function circlePolygon(lat: number, lng: number, radiusM: number, steps = 64): [number, number][] {
@@ -45,7 +51,6 @@ const point = (lng: number, lat: number, properties: Record<string, unknown>): F
 export function studyGeoJson(results: AddressResult[], radius: number) {
   const raios: Feature[] = [];
   const concorrentes: Feature[] = [];
-  const moradias: Feature[] = [];
   const pontos: Feature[] = [];
   const seen = new Set<string>();
   results.forEach((r, i) => {
@@ -60,12 +65,6 @@ export function studyGeoJson(results: AddressResult[], radius: number) {
       seen.add(`c${c.key}`);
       concorrentes.push(point(c.lng, c.lat, { color: CLASS_COLOR[c.class], label: `${c.name} · ${c.dist_m} m` }));
     }
-    for (const [lng, lat, households] of r.cells ?? []) {
-      const k = `m${lng},${lat}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      moradias.push(point(lng, lat, { households }));
-    }
     for (const p of r.points) {
       const k = `p${p.lng},${p.lat}`;
       if (seen.has(k)) continue;
@@ -73,24 +72,29 @@ export function studyGeoJson(results: AddressResult[], radius: number) {
       pontos.push(point(p.lng, p.lat, { kind: p.kind, label: p.name ?? (p.kind === "superior" ? "Faculdade" : "Escola") }));
     }
   });
-  return {
-    raios: collection(raios),
-    concorrentes: collection(concorrentes),
-    moradias: collection(moradias),
-    pontos: collection(pontos),
-  };
+  return { raios: collection(raios), concorrentes: collection(concorrentes), pontos: collection(pontos) };
 }
 
 type MapLib = typeof import("maplibre-gl");
 type MapInstance = import("maplibre-gl").Map;
 type MarkerInstance = import("maplibre-gl").Marker;
 
-const LAYER_IDS: Record<keyof MapLayers, string[]> = {
+const LAYER_IDS: Record<"raios" | "concorrentes" | "pontos", string[]> = {
   raios: ["raios-fill", "raios-line"],
   concorrentes: ["concorrentes"],
-  moradias: ["moradias"],
   pontos: ["pontos"],
 };
+
+function pinElement(n: number, color: string, label: string, onClick?: () => void) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "geo-map-pin";
+  el.style.background = color;
+  el.textContent = String(n);
+  el.setAttribute("aria-label", label);
+  if (onClick) el.addEventListener("click", onClick);
+  return el;
+}
 
 export function GeoStudyMap({
   results,
@@ -98,21 +102,31 @@ export function GeoStudyMap({
   selected,
   onSelect,
   layers,
+  draft = [],
+  picking = null,
+  onPick,
 }: {
   results: AddressResult[];
   radius: number;
   selected: number | null;
   onSelect: (i: number) => void;
   layers: MapLayers;
+  /** pontos marcados no formulário, antes do estudo (índice = número do endereço - 1) */
+  draft?: (LatLng | null)[];
+  /** endereço sendo marcado com um clique no mapa, ou null */
+  picking?: number | null;
+  onPick?: (p: LatLng) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const lib = useRef<MapLib | null>(null);
   const map = useRef<MapInstance | null>(null);
   const markers = useRef<MarkerInstance[]>([]);
+  const labels = useRef<MarkerInstance[]>([]);
+  const drafts = useRef<MarkerInstance[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  const live = useRef({ onSelect, picking, onPick });
+  live.current = { onSelect, picking, onPick };
 
   // Cria o mapa uma vez, com as fontes vazias.
   useEffect(() => {
@@ -128,26 +142,8 @@ export function GeoStudyMap({
         m.addControl(new maplibre.NavigationControl({ showCompass: false }), "bottom-right");
         m.on("load", () => {
           const empty = collection([]);
-          for (const id of ["raios", "concorrentes", "moradias", "pontos"]) m.addSource(id, { type: "geojson", data: empty });
-          m.addLayer({
-            id: "moradias",
-            type: "heatmap",
-            source: "moradias",
-            paint: {
-              "heatmap-weight": ["interpolate", ["linear"], ["get", "households"], 0, 0, 120, 1],
-              "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 12, 14, 16, 40],
-              "heatmap-opacity": 0.55,
-              "heatmap-color": [
-                "interpolate", ["linear"], ["heatmap-density"],
-                0, "rgba(0,0,0,0)",
-                0.2, "#fde68a",
-                0.5, "#fb923c",
-                0.8, "#ea580c",
-                1, "#9a3412",
-              ],
-            },
-          });
-          m.addLayer({ id: "raios-fill", type: "fill", source: "raios", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.07 } });
+          for (const id of ["raios", "concorrentes", "pontos"]) m.addSource(id, { type: "geojson", data: empty });
+          m.addLayer({ id: "raios-fill", type: "fill", source: "raios", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.08 } });
           m.addLayer({ id: "raios-line", type: "line", source: "raios", paint: { "line-color": ["get", "color"], "line-width": 2 } });
           m.addLayer({
             id: "pontos",
@@ -168,13 +164,22 @@ export function GeoStudyMap({
           });
           for (const id of ["concorrentes", "pontos"]) {
             m.on("click", id, (e) => {
+              if (live.current.picking !== null) return;
               const f = e.features?.[0];
               if (!f) return;
-              new maplibre.Popup({ offset: 10 }).setLngLat(e.lngLat).setText(String(f.properties?.label ?? "")).addTo(m);
+              new maplibre.Popup({ offset: 10, className: "geo-popup" }).setLngLat(e.lngLat).setText(String(f.properties?.label ?? "")).addTo(m);
             });
-            m.on("mouseenter", id, () => (m.getCanvas().style.cursor = "pointer"));
-            m.on("mouseleave", id, () => (m.getCanvas().style.cursor = ""));
+            m.on("mouseenter", id, () => {
+              if (live.current.picking === null) m.getCanvas().style.cursor = "pointer";
+            });
+            m.on("mouseleave", id, () => {
+              if (live.current.picking === null) m.getCanvas().style.cursor = "";
+            });
           }
+          m.on("click", (e) => {
+            const { picking: p, onPick: cb } = live.current;
+            if (p !== null && cb) cb({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+          });
           if (!disposed) setReady(true);
         });
       } catch {
@@ -183,48 +188,81 @@ export function GeoStudyMap({
     })();
     return () => {
       disposed = true;
-      markers.current.forEach((mk) => mk.remove());
-      markers.current = [];
+      for (const list of [markers, labels, drafts]) {
+        list.current.forEach((mk) => mk.remove());
+        list.current = [];
+      }
       map.current?.remove();
       map.current = null;
     };
   }, []);
 
-  // Novos resultados: atualiza as camadas, os pinos numerados e o enquadramento.
+  // Novos resultados: camadas, pinos numerados, população no raio e enquadramento.
   useEffect(() => {
     const m = map.current;
     const maplibre = lib.current;
     if (!ready || !m || !maplibre) return;
     const data = studyGeoJson(results, radius);
-    for (const id of ["raios", "concorrentes", "moradias", "pontos"] as const) {
+    for (const id of ["raios", "concorrentes", "pontos"] as const) {
       (m.getSource(id) as { setData(d: unknown): void } | undefined)?.setData(data[id]);
     }
-    markers.current.forEach((mk) => mk.remove());
-    markers.current = [];
+    for (const list of [markers, labels]) {
+      list.current.forEach((mk) => mk.remove());
+      list.current = [];
+    }
     const bounds = new maplibre.LngLatBounds();
     results.forEach((r, i) => {
       if (!r.location) return;
-      const el = document.createElement("button");
-      el.type = "button";
-      el.className = "geo-map-pin";
-      el.style.background = ADDRESS_COLORS[i % ADDRESS_COLORS.length];
-      el.textContent = String(i + 1);
-      el.setAttribute("aria-label", `Endereço ${i + 1}: ${r.location.label}`);
-      el.addEventListener("click", () => onSelectRef.current(i));
+      const color = ADDRESS_COLORS[i % ADDRESS_COLORS.length];
+      const el = pinElement(i + 1, color, `Endereço ${i + 1}: ${r.location.label}`, () => live.current.onSelect(i));
       markers.current.push(new maplibre.Marker({ element: el }).setLngLat([r.location.lng, r.location.lat]).addTo(m));
-      circlePolygon(r.location.lat, r.location.lng, radius).forEach((p) => bounds.extend(p));
+      const ring = circlePolygon(r.location.lat, r.location.lng, radius);
+      ring.forEach((p) => bounds.extend(p));
+      if (r.area) {
+        // Etiqueta na borda de cima do raio: quantas pessoas moram dentro dele.
+        const tag = document.createElement("div");
+        tag.className = "geo-pop-tag";
+        tag.style.borderColor = color;
+        tag.textContent = fmtPeople(r.area.pop_est);
+        const top = ring[Math.round(ring.length / 4)];
+        labels.current.push(new maplibre.Marker({ element: tag, anchor: "bottom" }).setLngLat(top).addTo(m));
+      }
     });
-    if (!bounds.isEmpty()) m.fitBounds(bounds, { padding: 48, duration: 600 });
+    if (!bounds.isEmpty()) m.fitBounds(bounds, { padding: 64, duration: 600 });
   }, [ready, results, radius]);
+
+  // Pontos marcados no formulário (antes do estudo).
+  useEffect(() => {
+    const m = map.current;
+    const maplibre = lib.current;
+    if (!ready || !m || !maplibre) return;
+    drafts.current.forEach((mk) => mk.remove());
+    drafts.current = [];
+    if (results.length) return;
+    draft.forEach((p, i) => {
+      if (!p) return;
+      const el = pinElement(i + 1, ADDRESS_COLORS[i % ADDRESS_COLORS.length], `Ponto marcado ${i + 1}`);
+      el.classList.add("geo-map-pin-draft");
+      drafts.current.push(new maplibre.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(m));
+    });
+  }, [ready, draft, results]);
+
+  // Modo de marcar ponto: cursor em cruz.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    m.getCanvas().style.cursor = picking !== null ? "crosshair" : "";
+  }, [ready, picking]);
 
   // Liga e desliga as camadas.
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
-    for (const key of Object.keys(LAYER_IDS) as (keyof MapLayers)[]) {
+    for (const key of Object.keys(LAYER_IDS) as (keyof typeof LAYER_IDS)[]) {
       for (const id of LAYER_IDS[key]) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", layers[key] ? "visible" : "none");
     }
-  }, [ready, layers]);
+    labels.current.forEach((mk) => (mk.getElement().style.display = layers.populacao ? "" : "none"));
+  }, [ready, layers, results]);
 
   // Endereço escolhido na lista: centra o mapa nele.
   useEffect(() => {
@@ -239,7 +277,7 @@ export function GeoStudyMap({
         [Math.min(...lngs), Math.min(...lats)],
         [Math.max(...lngs), Math.max(...lats)],
       ],
-      { padding: 48, duration: 600 },
+      { padding: 64, duration: 600 },
     );
     markers.current.forEach((mk, i) => mk.getElement().classList.toggle("geo-map-pin-active", i === selected));
   }, [ready, selected, results, radius]);

@@ -12,7 +12,8 @@ import {
   type Competitor,
   type Verdict,
 } from "../geo/geoStudy";
-import { ADDRESS_COLORS, GeoStudyMap, type MapLayers } from "./GeoStudyMap";
+import { ADDRESS_COLORS, GeoStudyMap, fmtPeople, type LatLng, type MapLayers } from "./GeoStudyMap";
+import { IconMapPin } from "./icons";
 import "./CardDialog.css";
 import "./GeoStudyPanel.css";
 
@@ -22,20 +23,23 @@ export const PREPARE_RETRY_MS = 20_000;
 const PREPARE_MAX_TRIES = 18;
 
 const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`);
-const fmtDate = (d: string | null) => (d ? new Date(d + (d.length === 10 ? "T12:00:00" : "")).toLocaleDateString("pt-BR") : null);
 
 const LAYER_LABEL: Record<keyof MapLayers, string> = {
   raios: "Raios",
+  populacao: "População no raio",
   concorrentes: "Concorrentes",
-  moradias: "Mancha de moradias",
   pontos: "Escolas e faculdades",
 };
 
+/** Um endereço do formulário: digitado ou marcado no mapa. */
+type AddressInput = { text: string; point: LatLng | null };
+
 // Estudo de ponto: o mapa é a tela principal; à direita, o formulário e os
-// endereços comparados (até 3). Clicar num endereço abre o detalhe e centra o mapa.
+// endereços comparados (até 3). Cada endereço pode ser digitado ou marcado no mapa.
 export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   const [city, setCity] = useState("");
-  const [addresses, setAddresses] = useState<string[]>([""]);
+  const [addresses, setAddresses] = useState<AddressInput[]>([{ text: "", point: null }]);
+  const [picking, setPicking] = useState<number | null>(null);
   const [radius, setRadius] = useState<500 | 1000>(500);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,23 +48,38 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   const [corrected, setCorrected] = useState<Record<string, Verdict>>({});
   const [preparing, setPreparing] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [layers, setLayers] = useState<MapLayers>({ raios: true, concorrentes: true, moradias: true, pontos: false });
+  const [layers, setLayers] = useState<MapLayers>({ raios: true, populacao: true, concorrentes: true, pontos: false });
   const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (retry.current) clearTimeout(retry.current);
   }, []);
 
+  const setAddress = (i: number, value: AddressInput) => setAddresses((list) => list.map((a, j) => (j === i ? value : a)));
+
+  function pick(p: LatLng) {
+    if (picking === null) return;
+    setAddress(picking, { text: "", point: p });
+    setPicking(null);
+    // Marcou um ponto novo: o estudo anterior sai do mapa para mostrar os pontos marcados.
+    setResults(null);
+    setSelected(null);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const filled = addresses.map((a) => a.trim()).filter(Boolean);
+    const filled = addresses.filter((a) => a.point || a.text.trim());
     if (!city.trim() || filled.length === 0) {
-      setError("Informe a cidade e pelo menos um endereço.");
+      setError("Informe a cidade e pelo menos um endereço (digitado ou marcado no mapa).");
       return;
     }
     if (retry.current) clearTimeout(retry.current);
+    setPicking(null);
     setResults(null);
     setSelected(null);
-    await attempt({ city: city.trim(), radius, addresses: filled.map((text) => ({ text })) }, 1);
+    await attempt(
+      { city: city.trim(), radius, addresses: filled.map((a) => (a.point ? { lat: a.point.lat, lng: a.point.lng } : { text: a.text.trim() })) },
+      1,
+    );
   }
 
   async function attempt(req: Parameters<typeof runGeoStudy>[0], tryNo: number) {
@@ -111,7 +130,6 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   }
 
   const best = results ? bestIndex(results) : null;
-  const sources = results ? uniqueSources(results) : [];
   const current = results && selected !== null ? results[selected] : null;
 
   return (
@@ -121,7 +139,27 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
       className={onClose ? "card-dialog geo-dialog geo-workspace" : "card-dialog geo-dialog geo-tab geo-workspace"}
     >
       <div className="geo-map-pane">
-        <GeoStudyMap results={results ?? []} radius={studiedRadius} selected={selected} onSelect={setSelected} layers={layers} />
+        <GeoStudyMap
+          results={results ?? []}
+          radius={results ? studiedRadius : radius}
+          selected={selected}
+          onSelect={setSelected}
+          layers={layers}
+          draft={addresses.map((a) => a.point)}
+          picking={picking}
+          onPick={pick}
+        />
+        {picking !== null && (
+          <div className="geo-pick-banner" role="status">
+            <span className="geo-pin" style={{ background: ADDRESS_COLORS[picking] }} aria-hidden="true">
+              {picking + 1}
+            </span>
+            Clique no mapa onde fica o ponto {picking + 1}
+            <button type="button" className="cd-btn-ghost" onClick={() => setPicking(null)}>
+              Cancelar
+            </button>
+          </div>
+        )}
         <div className="geo-layers" role="group" aria-label="Camadas do mapa">
           <span className="geo-layers-title">Camadas</span>
           {(Object.keys(LAYER_LABEL) as (keyof MapLayers)[]).map((k) => (
@@ -140,9 +178,6 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
           </li>
           <li>
             <span className="geo-dot" style={{ background: "#94a3b8" }} /> Não confirmado
-          </li>
-          <li>
-            <span className="geo-heat" /> Mais moradias
           </li>
           {layers.pontos && (
             <>
@@ -165,7 +200,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
         )}
         <header className="cd-head">
           <h2>Estudo de ponto</h2>
-          <p>Compare até 3 endereços: concorrentes, moradias em volta, movimento da rua e estudantes.</p>
+          <p>Compare até 3 pontos: digite o endereço ou marque no mapa.</p>
         </header>
 
         <form className="cd-card geo-form" onSubmit={(e) => void submit(e)} noValidate>
@@ -173,28 +208,63 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
             <span>Cidade</span>
             <input type="text" value={city} placeholder="Ex.: São José do Rio Preto - SP" onChange={(e) => setCity(e.target.value)} />
           </label>
-          {addresses.map((value, i) => (
+          {addresses.map((a, i) => (
             <div key={i} className="geo-address-row">
               <span className="geo-pin" style={{ background: ADDRESS_COLORS[i] }} aria-hidden="true">
                 {i + 1}
               </span>
-              <label className="cd-field">
-                <span>Endereço {i + 1}</span>
-                <input
-                  type="text"
-                  value={value}
-                  placeholder="Rua e número. Ex.: Av. Bady Bassitt, 4000"
-                  onChange={(e) => setAddresses(addresses.map((a, j) => (j === i ? e.target.value : a)))}
-                />
-              </label>
+              {a.point ? (
+                <div className="cd-field geo-point-field">
+                  <span>Ponto {i + 1}</span>
+                  <p className="geo-point-chip">
+                    No mapa · {a.point.lat.toFixed(4)}, {a.point.lng.toFixed(4)}
+                  </p>
+                </div>
+              ) : (
+                <label className="cd-field">
+                  <span>Endereço {i + 1}</span>
+                  <input
+                    type="text"
+                    value={a.text}
+                    placeholder="Rua e número, ou marque no mapa"
+                    onChange={(e) => setAddress(i, { text: e.target.value, point: null })}
+                  />
+                </label>
+              )}
+              {a.point ? (
+                <button
+                  type="button"
+                  className="cd-btn-ghost geo-icon-btn"
+                  aria-label={`Desmarcar ponto ${i + 1}`}
+                  title="Voltar a digitar o endereço"
+                  onClick={() => setAddress(i, { text: "", point: null })}
+                >
+                  ✕
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`cd-btn-ghost geo-icon-btn${picking === i ? " geo-icon-btn-active" : ""}`}
+                  aria-label={`Marcar o ponto ${i + 1} no mapa`}
+                  aria-pressed={picking === i}
+                  title="Marcar no mapa"
+                  onClick={() => setPicking(picking === i ? null : i)}
+                >
+                  <IconMapPin />
+                </button>
+              )}
               {addresses.length > 1 && (
                 <button
                   type="button"
-                  className="cd-btn-ghost geo-remove"
+                  className="cd-btn-ghost geo-icon-btn"
                   aria-label={`Remover endereço ${i + 1}`}
-                  onClick={() => setAddresses(addresses.filter((_, j) => j !== i))}
+                  title="Remover"
+                  onClick={() => {
+                    setPicking(null);
+                    setAddresses(addresses.filter((_, j) => j !== i));
+                  }}
                 >
-                  ✕
+                  −
                 </button>
               )}
             </div>
@@ -204,7 +274,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
               type="button"
               className="cd-btn-ghost"
               disabled={addresses.length >= MAX_ADDRESSES}
-              onClick={() => setAddresses([...addresses, ""])}
+              onClick={() => setAddresses([...addresses, { text: "", point: null }])}
             >
               Adicionar endereço
             </button>
@@ -252,7 +322,10 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
                       </span>
                       <span className="geo-list-text">
                         <span className="geo-list-title">{title}</span>
-                        {i === best && <span className="cd-badge cd-badge-primary">Melhor opção</span>}
+                        <span className="geo-list-meta">
+                          {r.area && <span>{fmtPeople(r.area.pop_est)} no raio</span>}
+                          {i === best && <span className="cd-badge cd-badge-primary">Melhor opção</span>}
+                        </span>
                       </span>
                       {r.score ? (
                         <span className={`geo-list-score geo-score-${scoreBand(r.score.total)}`}>{r.score.total}</span>
@@ -284,31 +357,12 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
                 A nota é uma estimativa para comparar endereços, não uma garantia de resultado. Movimento da rua é estimado pelo tipo
                 de via e pelos comércios em volta; não é contagem de pessoas ou carros.
               </p>
-              {sources.length > 0 && (
-                <p className="cd-hint">
-                  Fontes:{" "}
-                  {sources.map((s, i) => (
-                    <span key={s.id}>
-                      {i > 0 && "; "}
-                      {s.name} ({s.publisher}
-                      {fmtDate(s.ref_date) ? `, referência ${fmtDate(s.ref_date)}` : ""})
-                    </span>
-                  ))}
-                  .
-                </p>
-              )}
             </footer>
           </>
         )}
       </aside>
     </div>
   );
-}
-
-function uniqueSources(results: AddressResult[]) {
-  const seen = new Map<string, AddressResult["sources"][number]>();
-  for (const r of results) for (const s of r.sources) if (!seen.has(s.id)) seen.set(s.id, s);
-  return [...seen.values()];
 }
 
 function ResultCard({

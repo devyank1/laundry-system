@@ -292,6 +292,22 @@ async function googleGeocode(deps: StudyDeps, text: string, city: CityRef | null
   };
 }
 
+/** Ponto marcado no mapa: nome da rua mais próxima pelo Google (reverso), se houver chave. */
+async function reverseLabel(deps: StudyDeps, lat: number, lng: number): Promise<string> {
+  const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  if (!deps.env.googleKey) return `Ponto marcado no mapa (${coords})`;
+  const label = await cached(deps, `ggr:${lat.toFixed(5)},${lng.toFixed(5)}`, 30 * DAY, async () => {
+    const url =
+      `https://maps.googleapis.com/maps/api/geocode/json?language=pt-BR&result_type=street_address|route` +
+      `&latlng=${lat},${lng}&key=${encodeURIComponent(deps.env.googleKey!)}`;
+    const d = (await getJson(deps, url)) as { status: string; results?: { formatted_address: string }[] };
+    if (d.status === "ZERO_RESULTS") return null;
+    if (d.status !== "OK" || !d.results?.length) throw new Error(`Geocoding: ${d.status}`);
+    return d.results[0].formatted_address;
+  }).catch(() => null);
+  return label ? `Ponto marcado · próximo a ${label}` : `Ponto marcado no mapa (${coords})`;
+}
+
 /** Servidores públicos do Overpass, em ordem; o próximo entra se um falhar ou demorar. */
 const OVERPASS_SERVERS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 
@@ -608,7 +624,7 @@ export async function runStudy(req: StudyRequest, deps: StudyDeps, city: CityRef
       first = false;
       located.push(await geocode(deps, a.text.trim(), city, req.city).catch(() => null));
     } else {
-      located.push({ lat: a.lat, lng: a.lng, label: `${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}` });
+      located.push({ lat: a.lat, lng: a.lng, label: await reverseLabel(deps, a.lat, a.lng) });
     }
   }
   const results = await Promise.all(req.addresses.map((a, i) => studyOne(deps, a, req, located[i], city)));
