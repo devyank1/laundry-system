@@ -10,7 +10,7 @@ vi.mock("../geo/geoStudy", async (orig) => ({
   runGeoStudy: (...a: unknown[]) => runGeoStudy(...a),
   sendCompetitorFeedback: (...a: unknown[]) => sendCompetitorFeedback(...a),
 }));
-vi.mock("./GeoStudyMap", () => ({ GeoStudyMap: () => <div data-testid="map" /> }));
+vi.mock("./GeoStudyMap", () => ({ ADDRESS_COLORS: ["#2563eb", "#7c3aed", "#0d9488"], GeoStudyMap: () => <div data-testid="map" /> }));
 
 import { GeoStudyPanel } from "./GeoStudyPanel";
 
@@ -88,9 +88,15 @@ describe("GeoStudyPanel", () => {
     expect(within(best).getByText("Alto")).toBeInTheDocument();
     expect(within(best).getByText("LAVANDERIA IN CASA")).toBeInTheDocument();
     expect(within(best).getByText("Não confirmado")).toBeInTheDocument();
+    // Lista lateral: os dois endereços com a nota; só o escolhido mostra o detalhe.
+    const list = screen.getByRole("list", { name: "Endereços comparados" });
+    expect(within(list).getByText("42")).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /RUA CALMA/ })).not.toBeInTheDocument();
+    await userEvent.click(within(list).getByRole("button", { name: /RUA CALMA/ }));
     const other = screen.getByRole("article", { name: /RUA CALMA/ });
     expect(within(other).queryByText("Melhor opção")).not.toBeInTheDocument();
     expect(within(other).getByText(/Nenhuma lavanderia/)).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /AVENIDA BADY BASSITT/ })).not.toBeInTheDocument();
     expect(screen.getByText(/CNEFE, Censo 2022/)).toBeInTheDocument();
     expect(screen.getByText(/estimativa/i)).toBeInTheDocument();
   });
@@ -147,7 +153,7 @@ describe("GeoStudyPanel: primeira busca numa cidade", () => {
       expect(screen.getByRole("button", { name: "Montando o estudo…" })).toBeDisabled();
       await vi.advanceTimersByTimeAsync(20_000);
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(await screen.findByText("93")).toBeInTheDocument();
+      expect(await screen.findByRole("article", { name: /AVENIDA BADY BASSITT/ })).toBeInTheDocument();
       expect(runGeoStudy).toHaveBeenCalledTimes(3);
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     } finally {

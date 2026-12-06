@@ -78,6 +78,13 @@ describe("runStudy", () => {
     expect(r.movement?.magnets).toBe(2);
     expect(r.students).toEqual({ superior: 1, schools: 1 });
     expect(r.sources.map((s) => s.id)).toEqual(expect.arrayContaining(["ibge_cnefe_2022", "ibge_setores_2022", "osm", "nominatim"]));
+    expect(r.cells).toEqual([]);
+  });
+
+  it("traz as células de domicílios para a mancha do mapa", async () => {
+    const d = deps({ overpass: overpassOk }, { studyCells: async () => [[-49.38, -20.82, 40]] });
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
+    expect(r.cells).toEqual([[-49.38, -20.82, 40]]);
   });
 
   it("coordenada direta não chama o geocodificador", async () => {

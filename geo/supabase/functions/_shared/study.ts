@@ -75,6 +75,8 @@ export interface CityState {
 export interface StudyDeps {
   fetch: typeof fetch;
   studyArea(lat: number, lng: number, radius: number): Promise<AreaRow>;
+  /** células de domicílios em volta ([lng, lat, domicílios]) para a mancha no mapa */
+  studyCells?(lat: number, lng: number, radius: number): Promise<[number, number, number][]>;
   municipality(code: number): Promise<CityRow | null>;
   feedback(keys: string[]): Promise<Record<string, Feedback>>;
   sources(ids: string[]): Promise<SourceRow[]>;
@@ -117,6 +119,8 @@ export interface AddressResult {
   movement: { roadClass: RoadClass; roadName: string | null; magnets: number; congestion: number | null } | null;
   students: { superior: number; schools: number } | null;
   points: { kind: "ensino" | "superior"; name: string | null; lat: number; lng: number }[];
+  /** [lng, lat, domicílios] em volta, para a mancha de moradias */
+  cells: [number, number, number][];
   warnings: string[];
   sources: SourceRow[];
 }
@@ -447,7 +451,7 @@ async function studyOne(
   const inputText = "text" in input ? input.text : `${input.lat}, ${input.lng}`;
   const empty: AddressResult = {
     input: inputText, status: "ok", location: null, city: null, score: null, area: null,
-    competitors: [], movement: null, students: null, points: [], warnings: [], sources: [],
+    competitors: [], movement: null, students: null, points: [], cells: [], warnings: [], sources: [],
   };
   if (!geocoded) return { ...empty, status: "endereco_nao_encontrado", warnings: ["Endereço não encontrado. Confira rua, número e cidade."] };
   const { lat, lng } = geocoded;
@@ -455,8 +459,9 @@ async function studyOne(
   if (geocoded.via) usedSources.add(geocoded.via);
 
   const radius = req.radius;
-  const [areaRow, osm, congestion, google] = await Promise.all([
+  const [areaRow, cells, osm, congestion, google] = await Promise.all([
     deps.studyArea(lat, lng, radius),
+    deps.studyCells ? deps.studyCells(lat, lng, radius).catch(() => []) : Promise.resolve([] as [number, number, number][]),
     overpass(deps, lat, lng, radius).catch(() => null),
     tomtom(deps, lat, lng).catch(() => null),
     googlePlaces(deps, lat, lng, radius).catch(() => undefined),
@@ -556,6 +561,7 @@ async function studyOne(
     movement,
     students,
     points: [...superior, ...schools].map((p) => ({ kind: p.kind as "ensino" | "superior", name: p.name, lat: p.lat, lng: p.lng })),
+    cells,
     warnings,
     sources,
   };
@@ -569,7 +575,7 @@ async function studyOne(
 export async function prepareCity(req: StudyRequest, deps: StudyDeps): Promise<{ city: CityRef } | { results: AddressResult[] }> {
   const blank = (input: string, status: AddressStatus, warning: string): AddressResult => ({
     input, status, location: null, city: null, score: null, area: null,
-    competitors: [], movement: null, students: null, points: [], warnings: [warning], sources: [],
+    competitors: [], movement: null, students: null, points: [], cells: [], warnings: [warning], sources: [],
   });
   const inputs = req.addresses.map((a) => ("text" in a ? a.text : `${a.lat}, ${a.lng}`));
   if (!req.city) return { results: inputs.map((i) => blank(i, "cidade_nao_encontrada", "Informe a cidade.")) };
