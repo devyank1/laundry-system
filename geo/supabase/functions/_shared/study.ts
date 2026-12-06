@@ -340,7 +340,7 @@ out tags center;`;
           method: "POST",
           headers: { "User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded" },
           body: "data=" + encodeURIComponent(q),
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(15_000),
         });
         break;
       } catch (err) {
@@ -372,15 +372,81 @@ out tags center;`;
   });
 }
 
-async function tomtom(deps: StudyDeps, lat: number, lng: number): Promise<number | null> {
+/** Categoria de via da TomTom (FRC0 = rodovia … FRC6 = rua local) no mesmo vocabulário do OSM. */
+const FRC_ROAD: Record<string, RoadClass> = {
+  FRC0: "motorway",
+  FRC1: "trunk",
+  FRC2: "primary",
+  FRC3: "secondary",
+  FRC4: "tertiary",
+  FRC5: "unclassified",
+  FRC6: "residential",
+};
+/** A TomTom só tem as vias com trânsito medido: se a via devolvida está longe do ponto, ele fica numa rua local. */
+const ROAD_SNAP_M = 40;
+
+/** Menor distância (m) de um ponto até uma linha (aproximação plana, boa para dezenas de metros). */
+export function distanceToLineM(p: { lat: number; lng: number }, line: { lat: number; lng: number }[]): number {
+  if (line.length === 0) return Infinity;
+  if (line.length === 1) return distanceM(p, line[0]);
+  const kx = 111_320 * Math.cos((p.lat * Math.PI) / 180);
+  const ky = 110_574;
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const ax = (line[i - 1].lng - p.lng) * kx, ay = (line[i - 1].lat - p.lat) * ky;
+    const bx = (line[i].lng - p.lng) * kx, by = (line[i].lat - p.lat) * ky;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const s = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+    best = Math.min(best, Math.hypot(ax + s * dx, ay + s * dy));
+  }
+  return best;
+}
+
+interface TomTomRoad {
+  roadClass: RoadClass;
+  /** 0 a 1; null quando a via medida não é a do endereço */
+  congestion: number | null;
+}
+
+/** Tipo da via do endereço e trânsito agora (TomTom Traffic Flow; uma chamada, cache de 1 hora). */
+async function tomtomRoad(deps: StudyDeps, lat: number, lng: number): Promise<TomTomRoad | null> {
   const key = deps.env.tomtomKey;
   if (!key) return null;
-  return cached(deps, `tt:${lat.toFixed(4)},${lng.toFixed(4)}`, 3600, async () => {
-    const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${lat},${lng}&key=${encodeURIComponent(key)}`;
-    const d = (await getJson(deps, url)) as { flowSegmentData?: { currentSpeed: number; freeFlowSpeed: number } };
+  return cached(deps, `tt2:${lat.toFixed(4)},${lng.toFixed(4)}`, 3600, async () => {
+    // Zoom 18: considera também as ruas de bairro, não só as grandes avenidas.
+    const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/18/json?point=${lat},${lng}&key=${encodeURIComponent(key)}`;
+    const d = (await getJson(deps, url)) as {
+      flowSegmentData?: { frc?: string; currentSpeed: number; freeFlowSpeed: number; coordinates?: { coordinate?: { latitude: number; longitude: number }[] } };
+    };
     const f = d.flowSegmentData;
-    if (!f || !f.freeFlowSpeed) return null;
-    return Math.max(0, Math.min(1, 1 - f.currentSpeed / f.freeFlowSpeed));
+    if (!f) return null;
+    const line = (f.coordinates?.coordinate ?? []).map((c) => ({ lat: c.latitude, lng: c.longitude }));
+    const onRoad = line.length === 0 || distanceToLineM({ lat, lng }, line) <= ROAD_SNAP_M;
+    if (!onRoad) return { roadClass: "residential", congestion: null };
+    const congestion = f.freeFlowSpeed ? Math.max(0, Math.min(1, 1 - f.currentSpeed / f.freeFlowSpeed)) : null;
+    return { roadClass: FRC_ROAD[f.frc ?? ""] ?? "other", congestion };
+  });
+}
+
+/** Tipos do Google que atraem gente a pé (mercado, padaria, farmácia, academia…). */
+const MAGNET_TYPES = ["supermarket", "grocery_store", "convenience_store", "bakery", "pharmacy", "drugstore", "gym", "shopping_mall"];
+
+/** Quantos comércios que atraem movimento há no raio (Google Places; até 20 por busca; cache de 30 dias). */
+async function googleMagnets(deps: StudyDeps, lat: number, lng: number, radius: number): Promise<number | null> {
+  const key = deps.env.googleKey;
+  if (!key) return null;
+  return cached(deps, `gm:${lat.toFixed(4)},${lng.toFixed(4)}:${radius}`, 30 * DAY, async () => {
+    const d = (await getJson(deps, "https://places.googleapis.com/v1/places:searchNearby", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.id" },
+      body: JSON.stringify({
+        includedTypes: MAGNET_TYPES,
+        maxResultCount: 20,
+        locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } },
+      }),
+    })) as { places?: { id: string }[] };
+    return (d.places ?? []).length;
   });
 }
 
@@ -475,13 +541,15 @@ async function studyOne(
   if (geocoded.via) usedSources.add(geocoded.via);
 
   const radius = req.radius;
-  const [areaRow, cells, osm, congestion, google] = await Promise.all([
+  const [areaRow, cells, road, magnets, google] = await Promise.all([
     deps.studyArea(lat, lng, radius),
     deps.studyCells ? deps.studyCells(lat, lng, radius).catch(() => []) : Promise.resolve([] as [number, number, number][]),
-    overpass(deps, lat, lng, radius).catch(() => null),
-    tomtom(deps, lat, lng).catch(() => null),
+    tomtomRoad(deps, lat, lng).catch(() => null),
+    googleMagnets(deps, lat, lng, radius).catch(() => null),
     googlePlaces(deps, lat, lng, radius).catch(() => undefined),
   ]);
+  // OpenStreetMap (Overpass) só como reserva: os servidores públicos caem com frequência.
+  const osm = road === null || magnets === null ? await overpass(deps, lat, lng, radius).catch(() => null) : null;
   const warnings: string[] = geocoded.note ? [geocoded.note] : [];
 
   const location = { lat: geocoded.lat, lng: geocoded.lng, label: geocoded.label };
@@ -512,12 +580,9 @@ async function studyOne(
     merge(candidates, { name: p.name ?? "Lavanderia", lat: p.lat, lng: p.lng, sources: [p.source_id], confirmed: false, closed: false, reviews: null, rating: null });
   }
   if (osm) {
-    usedSources.add("osm");
     for (const l of osm.laundries) {
       if (distanceM(geocoded, l) <= radius) merge(candidates, { ...l, sources: ["osm"], confirmed: false, closed: false, reviews: null, rating: null });
     }
-  } else {
-    warnings.push("OpenStreetMap indisponível agora: movimento da rua ficou de fora da nota.");
   }
   if (google === undefined) warnings.push("Google Places indisponível agora: concorrentes não foram confirmados.");
   if (google) {
@@ -547,8 +612,20 @@ async function studyOne(
     }))
     .sort((a, b) => a.dist_m - b.dist_m);
 
-  if (congestion !== null) usedSources.add("tomtom_flow");
-  const movement = osm ? { roadClass: osm.roadClass, roadName: osm.roadName, magnets: osm.magnets, congestion } : null;
+  // Movimento: tipo da via (TomTom, senão OSM) + comércios em volta (Google, senão OSM).
+  const roadClass = road?.roadClass ?? osm?.roadClass ?? null;
+  const magnetCount = magnets ?? osm?.magnets ?? null;
+  const movement =
+    roadClass !== null && magnetCount !== null
+      ? { roadClass, roadName: osm?.roadName ?? null, magnets: magnetCount, congestion: road?.congestion ?? null }
+      : null;
+  if (movement) {
+    if (road) usedSources.add("tomtom_flow");
+    if (magnets !== null) usedSources.add("google_places");
+    if (osm) usedSources.add("osm");
+  } else {
+    warnings.push("Dados de movimento da rua indisponíveis agora: ficou de fora da nota.");
+  }
   const superior = areaRow.places.filter((p) => p.kind === "superior");
   const schools = areaRow.places.filter((p) => p.kind === "ensino");
   const students = { superior: superior.length, schools: schools.length };

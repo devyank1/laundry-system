@@ -151,7 +151,7 @@ describe("runStudy", () => {
     expect(r.status).toBe("ok");
     expect(r.movement).toBeNull();
     expect(r.score!.missing).toContain("movimento");
-    expect(r.warnings.join(" ")).toMatch(/OpenStreetMap/);
+    expect(r.warnings.join(" ")).toMatch(/movimento da rua indisponíveis/);
   });
 
   it("TomTom só com chave; vira congestionamento de 0 a 1", async () => {
@@ -162,6 +162,55 @@ describe("runStudy", () => {
     const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
     expect(r.movement?.congestion).toBeCloseTo(0.4);
     expect(r.sources.map((s) => s.id)).toContain("tomtom_flow");
+  });
+
+  it("com TomTom e Google, o movimento sai deles e o OpenStreetMap nem é consultado", async () => {
+    const seg = (dLat: number) => ({
+      flowSegmentData: {
+        frc: "FRC2",
+        currentSpeed: 40,
+        freeFlowSpeed: 50,
+        coordinates: { coordinate: [{ latitude: CENTER.lat + dLat, longitude: CENTER.lng - 0.001 }, { latitude: CENTER.lat + dLat, longitude: CENTER.lng + 0.001 }] },
+      },
+    });
+    const places = (_: string, init?: RequestInit) =>
+      String(init?.body).includes("supermarket") ? { places: Array.from({ length: 7 }, (_, i) => ({ id: "m" + i })) } : { places: [] };
+    const overpass = vi.fn(overpassOk);
+    const d = deps({ overpass, "api.tomtom.com": () => seg(0.0001), "places.googleapis.com": places }, { env: { tomtomKey: "t", googleKey: "k" } });
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
+    expect(overpass).not.toHaveBeenCalled();
+    expect(r.movement).toMatchObject({ roadClass: "primary", magnets: 7 });
+    expect(r.movement?.congestion).toBeCloseTo(0.2);
+    expect(r.sources.map((s) => s.id)).toEqual(expect.arrayContaining(["tomtom_flow", "google_places"]));
+    expect(r.sources.map((s) => s.id)).not.toContain("osm");
+  });
+
+  it("via da TomTom longe do ponto (rua sem trânsito medido): conta como rua residencial", async () => {
+    const far = {
+      flowSegmentData: {
+        frc: "FRC1",
+        currentSpeed: 20,
+        freeFlowSpeed: 60,
+        coordinates: { coordinate: [{ latitude: CENTER.lat + 0.002, longitude: CENTER.lng - 0.001 }, { latitude: CENTER.lat + 0.002, longitude: CENTER.lng + 0.001 }] },
+      },
+    };
+    const d = deps(
+      { "api.tomtom.com": () => far, "places.googleapis.com": () => ({ places: [{ id: "a" }] }) },
+      { env: { tomtomKey: "t", googleKey: "k" } },
+    );
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
+    expect(r.movement).toMatchObject({ roadClass: "residential", congestion: null });
+  });
+
+  it("TomTom fora do ar: tipo da via vem do OpenStreetMap", async () => {
+    const d = deps(
+      { overpass: overpassOk, "api.tomtom.com": () => new Error("down"), "places.googleapis.com": () => ({ places: [] }) },
+      { env: { tomtomKey: "t", googleKey: "k" } },
+    );
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
+    expect(r.movement?.roadClass).toBe("primary");
+    expect(r.movement?.magnets).toBe(0);
+    expect(r.sources.map((s) => s.id)).toEqual(expect.arrayContaining(["osm", "google_places"]));
   });
 
   it("correção do vendedor muda a classe do concorrente", async () => {
