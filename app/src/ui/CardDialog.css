@@ -6,19 +6,19 @@
   gap: 18px;
 }
 
-.app div[role="dialog"].card-dialog .cd-head h2 {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-head h2 {
   text-transform: uppercase;
   letter-spacing: 0.02em;
   font-size: 22px;
 }
 
-.app div[role="dialog"].card-dialog .cd-head p {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-head p {
   margin: 6px 0 0;
   color: var(--text-muted);
   font-size: 13.5px;
 }
 
-.app div[role="dialog"].card-dialog .cd-card {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -27,7 +27,7 @@
   padding: 18px 20px 20px;
 }
 
-.app div[role="dialog"].card-dialog .cd-title {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -36,7 +36,7 @@
   font-weight: 600;
 }
 
-.app div[role="dialog"].card-dialog .cd-count {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-count {
   margin-left: auto;
   padding: 2px 10px;
   border-radius: 999px;
@@ -46,24 +46,24 @@
   font-weight: 600;
 }
 
-.app div[role="dialog"].card-dialog form {
+.app div:is([role="dialog"], [role="region"]).card-dialog form {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.app div[role="dialog"].card-dialog .cd-grid {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 16px;
 }
 
-.app div[role="dialog"].card-dialog .cd-grid.cd-grid-3 {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid.cd-grid-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.app div[role="dialog"].card-dialog .cd-grid label,
-.app div[role="dialog"].card-dialog .cd-field {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid label,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -72,9 +72,9 @@
   color: var(--text-muted);
 }
 
-.app div[role="dialog"].card-dialog .cd-grid input,
-.app div[role="dialog"].card-dialog .cd-grid select,
-.app div[role="dialog"].card-dialog .cd-field input {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid input,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid select,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-field input {
   box-sizing: border-box;
   width: 100%;
   min-height: 40px;
@@ -86,15 +86,15 @@
   background: var(--surface);
 }
 
-.app div[role="dialog"].card-dialog .cd-grid input:focus,
-.app div[role="dialog"].card-dialog .cd-grid select:focus,
-.app div[role="dialog"].card-dialog .cd-field input:focus {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid input:focus,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid select:focus,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-field input:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: var(--focus-ring);
 }
 
-.app div[role="dialog"].card-dialog .cd-label {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-label {
   margin: 0;
   font-size: 12px;
   font-weight: 500;
@@ -102,13 +102,13 @@
 }
 
 /* Máquinas como fichas clicáveis. */
-.app div[role="dialog"].card-dialog .cd-chips {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.app div[role="dialog"].card-dialog .cd-chip {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -122,24 +122,24 @@
   transition: background var(--transition), border-color var(--transition);
 }
 
-.app div[role="dialog"].card-dialog .cd-chip input {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-chip input {
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: var(--primary);
 }
 
-.app div[role="dialog"].card-dialog .cd-chip:has(input:checked) {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-chip:has(input:checked) {
   border-color: var(--primary);
   background: var(--primary-bg);
 }
 
-.app div[role="dialog"].card-dialog .cd-chip:has(input:focus-visible) {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-chip:has(input:focus-visible) {
   box-shadow: var(--focus-ring);
 }
 
 /* Listas (admins, máquinas, equipe). */
-.app div[role="dialog"].card-dialog ul {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -150,7 +150,7 @@
   overflow: visible;
 }
 
-.app div[role="dialog"].card-dialog li {
+.app div:is([role="dialog"], [role="region"]).card-dialog li {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -161,12 +161,12 @@
   font-size: 13px;
 }
 
-.app div[role="dialog"].card-dialog ul.cd-scroll {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.cd-scroll {
   max-height: 340px;
   overflow-y: auto;
 }
 
-.app div[role="dialog"].card-dialog .cd-row-main {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-row-main {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -174,19 +174,19 @@
   flex: 1;
 }
 
-.app div[role="dialog"].card-dialog .cd-row-main strong {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-row-main strong {
   font-size: 14px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.app div[role="dialog"].card-dialog .cd-muted {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-muted {
   color: var(--text-muted);
   font-size: 12.5px;
 }
 
-.app div[role="dialog"].card-dialog .cd-avatar {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-avatar {
   flex-shrink: 0;
   width: 44px;
   height: 44px;
@@ -201,13 +201,13 @@
   font-weight: 700;
 }
 
-.app div[role="dialog"].card-dialog .cd-badges {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.app div[role="dialog"].card-dialog .cd-badge {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-badge {
   padding: 2px 9px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -216,33 +216,33 @@
   color: var(--text-muted);
 }
 
-.app div[role="dialog"].card-dialog .cd-badge-primary {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-badge-primary {
   background: var(--primary-bg);
   color: var(--primary);
 }
 
-.app div[role="dialog"].card-dialog .cd-badge-warn {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-badge-warn {
   background: rgba(245, 158, 11, 0.15);
   color: #b45309;
 }
 
-.app div[role="dialog"].card-dialog .cd-badge-danger {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-badge-danger {
   background: var(--danger-bg);
   color: var(--danger);
 }
 
 /* Empresas: cartões que abrem e fecham. */
-.app div[role="dialog"].card-dialog details.cd-company {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company {
   border: 1px solid var(--border);
   border-radius: 16px;
   overflow: hidden;
 }
 
-.app div[role="dialog"].card-dialog details.cd-company + details.cd-company {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company + details.cd-company {
   margin-top: 8px;
 }
 
-.app div[role="dialog"].card-dialog details.cd-company summary {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company summary {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -253,11 +253,11 @@
   font-weight: 600;
 }
 
-.app div[role="dialog"].card-dialog details.cd-company summary::-webkit-details-marker {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company summary::-webkit-details-marker {
   display: none;
 }
 
-.app div[role="dialog"].card-dialog details.cd-company summary::after {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company summary::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -268,39 +268,39 @@
   transition: transform var(--transition);
 }
 
-.app div[role="dialog"].card-dialog details.cd-company[open] summary::after {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company[open] summary::after {
   transform: rotate(-135deg);
   margin-bottom: -3px;
 }
 
-.app div[role="dialog"].card-dialog details.cd-company ul {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company ul {
   padding: 0 12px 12px;
 }
 
-.app div[role="dialog"].card-dialog details.cd-company li {
+.app div:is([role="dialog"], [role="region"]).card-dialog details.cd-company li {
   align-items: flex-start;
 }
 
-.app div[role="dialog"].card-dialog .cd-row-form {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-row-form {
   margin-top: 8px;
 }
 
 /* Botões. */
-.app div[role="dialog"].card-dialog .cd-actions {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-actions {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.app div[role="dialog"].card-dialog .cd-actions.cd-actions-start {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-actions.cd-actions-start {
   justify-content: flex-start;
 }
 
-.app div[role="dialog"].card-dialog .cd-btn,
-.app div[role="dialog"].card-dialog .cd-btn-ghost,
-.app div[role="dialog"].card-dialog .cd-btn-danger,
-.app div[role="dialog"].card-dialog .cd-btn-ghost-label {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-ghost,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-danger,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-ghost-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -311,36 +311,36 @@
   cursor: pointer;
 }
 
-.app div[role="dialog"].card-dialog .cd-btn {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn {
   background: var(--text);
   border: 1px solid var(--text);
   color: var(--surface);
 }
 
-.app div[role="dialog"].card-dialog .cd-btn:disabled {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn:disabled {
   opacity: 0.6;
 }
 
-.app div[role="dialog"].card-dialog .cd-btn-ghost,
-.app div[role="dialog"].card-dialog .cd-btn-ghost-label {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-ghost,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-ghost-label {
   background: transparent;
   border: 1px solid var(--border-strong);
   color: var(--text);
 }
 
-.app div[role="dialog"].card-dialog .cd-btn-ghost-label {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-ghost-label {
   position: relative;
   overflow: hidden;
 }
 
-.app div[role="dialog"].card-dialog .cd-btn-ghost-label input {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-ghost-label input {
   position: absolute;
   inset: 0;
   opacity: 0;
   cursor: pointer;
 }
 
-.app div[role="dialog"].card-dialog .cd-btn-danger {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-danger {
   flex-shrink: 0;
   padding: 7px 14px;
   font-size: 12px;
@@ -349,61 +349,61 @@
   color: var(--danger);
 }
 
-.app div[role="dialog"].card-dialog .cd-btn-danger:hover:not(:disabled) {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-danger:hover:not(:disabled) {
   background: var(--danger-bg);
   border-color: var(--danger);
 }
 
-.app div[role="dialog"].card-dialog .cd-inline {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-inline {
   display: flex;
   align-items: flex-end;
   gap: 10px;
 }
 
-.app div[role="dialog"].card-dialog .cd-inline .cd-field {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-inline .cd-field {
   flex: 1;
 }
 
-.app div[role="dialog"].card-dialog .cd-error,
-.app div[role="dialog"].card-dialog .cd-notice {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-error,
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-notice {
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   font-size: 13px;
 }
 
-.app div[role="dialog"].card-dialog .cd-error {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-error {
   background: var(--danger-bg);
   color: var(--danger);
 }
 
-.app div[role="dialog"].card-dialog .cd-notice {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-notice {
   background: var(--primary-bg);
   color: var(--text);
 }
 
-.app div[role="dialog"].card-dialog .cd-hint {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-hint {
   margin: 0;
   font-size: 12px;
   color: var(--text-subtle);
 }
 
 @media (max-width: 600px) {
-  .app div[role="dialog"].card-dialog .cd-grid,
-  .app div[role="dialog"].card-dialog .cd-grid.cd-grid-3 {
+  .app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid,
+  .app div:is([role="dialog"], [role="region"]).card-dialog .cd-grid.cd-grid-3 {
     grid-template-columns: 1fr;
   }
-  .app div[role="dialog"].card-dialog .cd-inline {
+  .app div:is([role="dialog"], [role="region"]).card-dialog .cd-inline {
     flex-direction: column;
     align-items: stretch;
   }
 }
 
-.app div[role="dialog"].card-dialog .cd-btn-ghost-label {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-btn-ghost-label {
   flex-direction: row;
 }
 
-.app div[role="dialog"].card-dialog .cd-type {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-type {
   flex-shrink: 0;
   min-width: 68px;
   text-align: center;
@@ -414,38 +414,38 @@
   width: min(600px, calc(100vw - 32px));
 }
 
-.app div[role="dialog"].card-dialog .cd-stack {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-stack {
   gap: 16px;
 }
 
 /* Barra de ações: todos os botões na mesma linha, com a mesma altura;
    se faltar espaço, quebram juntos para a linha de baixo. */
-.app div[role="dialog"].card-dialog .cd-toolbar {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
-.app div[role="dialog"].card-dialog .cd-toolbar > * {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-toolbar > * {
   height: 40px;
   box-sizing: border-box;
   margin: 0;
   white-space: nowrap;
 }
 
-.app div[role="dialog"].card-dialog .cd-toolbar-end {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-toolbar-end {
   margin-left: auto;
 }
 
 /* Tipo: três cartões de opção. */
-.app div[role="dialog"].card-dialog .cd-options {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
-.app div[role="dialog"].card-dialog .cd-option {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-option {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -458,38 +458,38 @@
   transition: border-color var(--transition), background var(--transition);
 }
 
-.app div[role="dialog"].card-dialog .cd-option input {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-option input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.app div[role="dialog"].card-dialog .cd-option-title {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-option-title {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text);
 }
 
-.app div[role="dialog"].card-dialog .cd-option-hint {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-option-hint {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-.app div[role="dialog"].card-dialog .cd-option:has(input:checked) {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-option:has(input:checked) {
   border-color: var(--primary);
   background: var(--primary-bg);
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-.app div[role="dialog"].card-dialog .cd-option:has(input:focus-visible) {
+.app div:is([role="dialog"], [role="region"]).card-dialog .cd-option:has(input:focus-visible) {
   box-shadow: var(--focus-ring);
 }
 
 @media (max-width: 600px) {
-  .app div[role="dialog"].card-dialog .cd-options {
+  .app div:is([role="dialog"], [role="region"]).card-dialog .cd-options {
     grid-template-columns: 1fr;
   }
-  .app div[role="dialog"].card-dialog .cd-toolbar-end {
+  .app div:is([role="dialog"], [role="region"]).card-dialog .cd-toolbar-end {
     margin-left: 0;
   }
 }

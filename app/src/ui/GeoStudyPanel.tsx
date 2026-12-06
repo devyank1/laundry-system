@@ -25,7 +25,8 @@ const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace("."
 const fmtDate = (d: string | null) => (d ? new Date(d + (d.length === 10 ? "T12:00:00" : "")).toLocaleDateString("pt-BR") : null);
 
 // Estudo de ponto: compara até 3 endereços que o cliente tem em mente.
-export function GeoStudyPanel({ onClose }: { onClose: () => void }) {
+// Sem onClose: é a aba "Estudo de ponto" (fica na página, sem botão de fechar).
+export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   const [city, setCity] = useState("");
   const [addresses, setAddresses] = useState<string[]>([""]);
   const [radius, setRadius] = useState<500 | 1000>(500);
@@ -102,10 +103,16 @@ export function GeoStudyPanel({ onClose }: { onClose: () => void }) {
   const sources = results ? uniqueSources(results) : [];
 
   return (
-    <div role="dialog" aria-label="Estudo de ponto" className="card-dialog geo-dialog">
-      <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar">
-        ✕
-      </button>
+    <div
+      role={onClose ? "dialog" : "region"}
+      aria-label="Estudo de ponto"
+      className={onClose ? "card-dialog geo-dialog" : "card-dialog geo-dialog geo-tab"}
+    >
+      {onClose && (
+        <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar">
+          ✕
+        </button>
+      )}
       <header className="cd-head">
         <h2>Estudo de ponto</h2>
         <p>Compare até 3 endereços: concorrentes por perto, moradias em volta, movimento da rua e estudantes.</p>
