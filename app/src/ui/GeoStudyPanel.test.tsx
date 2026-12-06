@@ -126,6 +126,27 @@ describe("GeoStudyPanel", () => {
     expect(screen.getByText(/estimativa/i)).toBeInTheDocument();
   });
 
+  it("lavanderia achada só pelo Google aparece na lista com a marca Google Maps", async () => {
+    runGeoStudy.mockResolvedValue([
+      result({
+        competitors: [
+          { key: "gpid:g2", name: "Lav Hub Rio Preto", lat: -20.81, lng: -49.38, dist_m: 300, class: "direto", sources: ["google_places"], reviews: 12, rating: 4.6, onMap: false },
+          { key: "lavanderia in casa@-20.8,-49.3", name: "LAVANDERIA IN CASA", lat: -20.8, lng: -49.38, dist_m: 462, class: "nao_confirmado", sources: ["ibge_cnefe_2022"], reviews: null, rating: null, onMap: true },
+        ],
+      }),
+    ]);
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
+    await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    const card = await screen.findByRole("article", { name: /AVENIDA BADY BASSITT/ });
+    const google = within(card).getByText("Lav Hub Rio Preto").closest("li")!;
+    expect(within(google).getByText("Google Maps")).toBeInTheDocument();
+    expect(within(google).getByText(/fora do mapa/)).toBeInTheDocument();
+    const ibge = within(card).getByText("LAVANDERIA IN CASA").closest("li")!;
+    expect(within(ibge).queryByText("Google Maps")).not.toBeInTheDocument();
+  });
+
   it("endereço não encontrado aparece com aviso, sem nota", async () => {
     runGeoStudy.mockResolvedValue([
       result({ input: "Rua Inexistente", status: "endereco_nao_encontrado", score: null, location: null, competitors: [], warnings: ["Endereço não encontrado. Confira rua, número e cidade."] }),

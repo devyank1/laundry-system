@@ -233,6 +233,13 @@
   min-width: 0;
 }
 
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-google-attr {
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 11px;
+  color: var(--text-muted, #5e5e5e);
+  letter-spacing: 0;
+}
+
 .app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitor-name {
   font-size: 13px;
   font-weight: 600;

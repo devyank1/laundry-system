@@ -61,7 +61,8 @@ export function studyGeoJson(results: AddressResult[], radius: number) {
       geometry: { type: "Polygon", coordinates: [circlePolygon(r.location.lat, r.location.lng, radius)] },
     });
     for (const c of r.competitors) {
-      if (c.class === "ignorado" || seen.has(`c${c.key}`)) continue;
+      // Só o Google achou: os termos do Google Maps não deixam mostrar num mapa que não seja do Google.
+      if (c.class === "ignorado" || c.onMap === false || seen.has(`c${c.key}`)) continue;
       seen.add(`c${c.key}`);
       concorrentes.push(point(c.lng, c.lat, { color: CLASS_COLOR[c.class], label: `${c.name} · ${c.dist_m} m` }));
     }

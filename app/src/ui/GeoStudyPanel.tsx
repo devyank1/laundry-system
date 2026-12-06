@@ -355,7 +355,8 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
               </div>
               <p className="cd-hint">
                 A nota é uma estimativa para comparar endereços, não uma garantia de resultado. Movimento da rua é estimado pelo tipo
-                de via e pelos comércios em volta; não é contagem de pessoas ou carros.
+                de via e pelos comércios em volta; não é contagem de pessoas ou carros. Lugares e comércios: Google Maps. Trânsito:
+                TomTom.
               </p>
             </footer>
           </>
@@ -441,7 +442,9 @@ function ResultCard({
                       <span className="cd-muted">
                         {fmtDist(c.dist_m)}
                         {c.reviews ? ` · ${c.reviews} avaliações` : ""}
+                        {c.onMap === false ? " · fora do mapa" : ""}
                       </span>
+                      {c.sources.includes("google_places") && <span className="geo-google-attr">Google Maps</span>}
                     </div>
                     <span className={`cd-badge geo-class-${cls}`}>{CLASS_LABEL[cls]}</span>
                     {fixed ? (

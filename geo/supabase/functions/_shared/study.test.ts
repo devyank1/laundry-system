@@ -145,6 +145,41 @@ describe("runStudy", () => {
     expect(r.competitors).toHaveLength(4);
   });
 
+  it("termos do Google: lugar só do Google fica fora do mapa e nada dele é guardado", async () => {
+    const sets: [string, unknown, number][] = [];
+    const cache = new Map<string, unknown>();
+    const d = deps(
+      {
+        overpass: overpassOk,
+        "places.googleapis.com": () => ({
+          places: [
+            { id: "g1", displayName: { text: "Lavanderia Vitória" }, location: { latitude: -20.82002, longitude: -49.37942 }, businessStatus: "OPERATIONAL", userRatingCount: 40 },
+            { id: "g2", displayName: { text: "Lav Hub Rio Preto" }, location: { latitude: -20.8230, longitude: -49.3794 }, businessStatus: "OPERATIONAL", userRatingCount: 12 },
+          ],
+        }),
+      },
+      {
+        env: { googleKey: "k" },
+        cacheGet: async (k) => cache.get(k) ?? null,
+        cacheSet: async (k, v, ttl) => {
+          sets.push([k, v, ttl]);
+          cache.set(k, v);
+        },
+      },
+    );
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
+    const byName = Object.fromEntries(r.competitors.map((c) => [c.name, c]));
+    // CNEFE + Google: posição e nome do IBGE, vai para o mapa.
+    expect(byName["LAVANDERIA VITORIA"]).toMatchObject({ onMap: true, lat: -20.82, lng: -49.3794 });
+    // Só Google: fica fora do mapa e a chave de correção usa o place_id.
+    expect(byName["Lav Hub Rio Preto"]).toMatchObject({ onMap: false, key: "gpid:g2" });
+    // Nada do Places de lavanderias vai para o cache; contagem de comércios só por 1 dia.
+    expect(sets.some(([k]) => k.startsWith("gp:"))).toBe(false);
+    const gm = sets.find(([k]) => k.startsWith("gm:"));
+    expect(typeof gm?.[1]).toBe("number");
+    expect(gm?.[2]).toBeLessThanOrEqual(86400);
+  });
+
   it("OSM fora do ar: estudo sai sem movimento, com aviso", async () => {
     const d = deps({ overpass: () => new Error("down") });
     const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
