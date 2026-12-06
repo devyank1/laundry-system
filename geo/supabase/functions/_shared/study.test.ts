@@ -163,38 +163,143 @@ describe("runStudy", () => {
   });
 });
 
-import { parseAddress } from "./study.ts";
+import { prepareCity, resolveCity, type CityRef } from "./study.ts";
 
-describe("parseAddress", () => {
-  it("separa rua, número e cidade; expande abreviações", () => {
-    expect(parseAddress("Av. Pres. Castelo Branco, 1000", "São José do Rio Preto - SP")).toEqual({
-      street: "avenida presidente castelo branco", number: 1000, city: "sao jose do rio preto", uf: "SP",
-    });
-    expect(parseAddress("R. São Paulo 55 - Centro, Rio Preto/SP")).toMatchObject({ street: "rua sao paulo", number: 55, city: "rio preto", uf: "SP" });
-    expect(parseAddress("Rua Sem Numero", "Campinas")).toMatchObject({ street: "rua sem numero", number: null, city: "campinas", uf: null });
+const IBGE = [
+  { "municipio-id": 3549805, "municipio-nome": "São José do Rio Preto", "UF-sigla": "SP" },
+  { "municipio-id": 3155900, "municipio-nome": "Rio Preto", "UF-sigla": "MG" },
+  { "municipio-id": 1303569, "municipio-nome": "Rio Preto da Eva", "UF-sigla": "AM" },
+  { "municipio-id": 3509502, "municipio-nome": "Campinas", "UF-sigla": "SP" },
+  { "municipio-id": 5208707, "municipio-nome": "Goiânia", "UF-sigla": "GO" },
+  { "municipio-id": 3304557, "municipio-nome": "Rio de Janeiro", "UF-sigla": "RJ" },
+  { "municipio-id": 3304201, "municipio-nome": "Resende", "UF-sigla": "RJ" },
+  { "municipio-id": 2111300, "municipio-nome": "São José de Ribamar", "UF-sigla": "MA" },
+  { "municipio-id": 4216602, "municipio-nome": "São José", "UF-sigla": "SC" },
+];
+const RIO_PRETO: CityRef = { code: 3549805, name: "São José do Rio Preto", uf: "SP" };
+
+describe("resolveCity", () => {
+  it("acha pelo nome completo, com ou sem UF; nome curto só se único no estado", async () => {
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE });
+    expect(await resolveCity(d, "São José do Rio Preto - SP")).toEqual({ city: RIO_PRETO });
+    expect(await resolveCity(d, "sao jose do rio preto")).toEqual({ city: RIO_PRETO });
+    expect(await resolveCity(d, "Rio Preto/SP")).toEqual({ city: RIO_PRETO });
+    expect(await resolveCity(d, "Goiania")).toEqual({ city: { code: 5208707, name: "Goiânia", uf: "GO" } });
+    expect(await resolveCity(d, "Rio Preto")).toEqual({ city: { code: 3155900, name: "Rio Preto", uf: "MG" } });
+  });
+  it("ambíguo ou inexistente vira erro com exemplo", async () => {
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE });
+    expect(await resolveCity(d, "São José")).toEqual({ city: { code: 4216602, name: "São José", uf: "SC" } });
+    const amb = await resolveCity(d, "José");
+    expect("error" in amb && amb.error).toMatch(/Mais de uma cidade/);
+    const none = await resolveCity(d, "Cidade Que Não Existe - SP");
+    expect("error" in none && none.error).toMatch(/não encontrada/);
+  });
+  it("lista do IBGE vem do cache na segunda vez", async () => {
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE });
+    await resolveCity(d, "Campinas");
+    await resolveCity(d, "Goiânia");
+    const calls = (d.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter((c) => String(c[0]).includes("ibge"));
+    expect(calls).toHaveLength(1);
   });
 });
 
-describe("runStudy com geocodificador do CNEFE", () => {
-  it("usa o CNEFE quando acha a rua e não chama o Nominatim", async () => {
-    const d = deps(
-      { overpass: overpassOk },
-      { geocodeCnefe: async () => ({ status: "ok", lat: CENTER.lat, lng: CENTER.lng, number: 3628, street: "AVENIDA ALBERTO ANDALO", similarity: 1, city: "São José do Rio Preto", uf: "SP" }) },
-    );
-    const [r] = await runStudy({ addresses: [{ text: "Av Alberto Andaló, 3000" }], radius: 500, city: "São José do Rio Preto - SP" }, d);
-    expect(r.status).toBe("ok");
-    expect(r.location!.label).toBe("AVENIDA ALBERTO ANDALO, 3628 · São José do Rio Preto/SP");
-    expect(r.warnings.join(" ")).toMatch(/número mais próximo encontrado: 3628/);
-    expect(r.sources.map((s) => s.id)).not.toContain("nominatim");
+describe("prepareCity", () => {
+  const req = { addresses: [{ text: "Av. Bady Bassitt, 4000" }, { text: "Rua X, 10" }], radius: 500, city: "São José do Rio Preto - SP" };
+
+  it("cidade pronta segue para o estudo", async () => {
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE }, { cityState: async () => ({ status: "ready" }) });
+    expect(await prepareCity(req, d)).toEqual({ city: RIO_PRETO });
   });
 
-  it("rua não encontrada no CNEFE cai no Nominatim", async () => {
+  it("cidade nova: pede a carga, dispara o carregador e avisa que está preparando", async () => {
+    const dispatch = vi.fn(async () => true);
+    const request = vi.fn(async () => true);
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE }, { cityState: async () => null, requestCityLoad: request, dispatchCityLoad: dispatch });
+    const r = await prepareCity(req, d);
+    expect(request).toHaveBeenCalledWith(RIO_PRETO);
+    expect(dispatch).toHaveBeenCalledWith(3549805);
+    if (!("results" in r)) throw new Error("devia preparar");
+    expect(r.results.map((x) => x.status)).toEqual(["preparando_cidade", "preparando_cidade"]);
+    expect(r.results[0].warnings[0]).toMatch(/cerca de 2 minutos/);
+    expect(r.results[0].city).toEqual(RIO_PRETO);
+  });
+
+  it("carga já em andamento não dispara de novo", async () => {
+    const dispatch = vi.fn(async () => true);
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE }, { cityState: async () => ({ status: "loading" }), requestCityLoad: async () => false, dispatchCityLoad: dispatch });
+    const r = await prepareCity(req, d);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect("results" in r && r.results[0].status).toBe("preparando_cidade");
+  });
+
+  it("carregador não configurado: avisa para chamar o administrador", async () => {
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE }, { cityState: async () => null, requestCityLoad: async () => true, dispatchCityLoad: async () => false });
+    const r = await prepareCity(req, d);
+    expect("results" in r && r.results[0].warnings[0]).toMatch(/administrador/);
+  });
+
+  it("cidade desconhecida vira aviso, sem carga", async () => {
+    const request = vi.fn(async () => true);
+    const d = deps({ "servicodados.ibge.gov.br": () => IBGE }, { requestCityLoad: request });
+    const r = await prepareCity({ ...req, city: "Atlantida" }, d);
+    expect("results" in r && r.results[0].status).toBe("cidade_nao_encontrada");
+    expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("runStudy com a cidade identificada", () => {
+  it("usa o Google Geocoding com a UF, marca a cidade como usada e cita a fonte", async () => {
+    const touch = vi.fn(async () => {});
     const d = deps(
-      { "nominatim.openstreetmap.org": () => [{ lat: String(CENTER.lat), lon: String(CENTER.lng), display_name: "Rua X" }], overpass: overpassOk },
-      { geocodeCnefe: async () => ({ status: "rua_nao_encontrada" }) },
+      {
+        "maps.googleapis.com/maps/api/geocode": (url) => {
+          expect(url).toContain("administrative_area%3ASP");
+          return { status: "OK", results: [{ formatted_address: "Av. Bady Bassitt, 4000 - Rio Preto - SP", geometry: { location: { lat: CENTER.lat, lng: CENTER.lng }, location_type: "ROOFTOP" } }] };
+        },
+        overpass: overpassOk,
+        "places.googleapis.com": () => ({ places: [] }),
+      },
+      { env: { googleKey: "k" }, touchCity: touch },
     );
-    const [r] = await runStudy({ addresses: [{ text: "Rua X, 10" }], radius: 500, city: "Rio Preto" }, d);
+    const [r] = await runStudy({ addresses: [{ text: "Av. Bady Bassitt, 4000" }], radius: 500, city: "Rio Preto - SP" }, d, RIO_PRETO);
     expect(r.status).toBe("ok");
-    expect(r.sources.map((s) => s.id)).toContain("nominatim");
+    expect(r.location!.label).toBe("Av. Bady Bassitt, 4000 - Rio Preto - SP");
+    expect(r.warnings).toEqual([]);
+    expect(r.sources.map((s) => s.id)).toContain("google_geocoding");
+    expect(touch).toHaveBeenCalledWith(3549805);
+  });
+
+  it("número não achado pelo Google: avisa que a posição é aproximada", async () => {
+    const d = deps(
+      {
+        "maps.googleapis.com/maps/api/geocode": () => ({ status: "OK", results: [{ formatted_address: "Rua X - Rio Preto", geometry: { location: { lat: CENTER.lat, lng: CENTER.lng }, location_type: "GEOMETRIC_CENTER" } }] }),
+        overpass: overpassOk,
+        "places.googleapis.com": () => ({ places: [] }),
+      },
+      { env: { googleKey: "k" } },
+    );
+    const [r] = await runStudy({ addresses: [{ text: "Rua X, 99999" }], radius: 500, city: "Rio Preto - SP" }, d, RIO_PRETO);
+    expect(r.warnings.join(" ")).toMatch(/aproximada/);
+  });
+
+  it("endereço que cai em outra cidade é recusado com aviso", async () => {
+    const d = deps({ overpass: overpassOk }, { studyArea: async () => area({ municipalities: [3509502], nearest_municipality: 3509502 }) });
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d, RIO_PRETO);
+    expect(r.status).toBe("municipio_sem_dados");
+    expect(r.warnings[0]).toMatch(/fora de São José do Rio Preto\/SP/);
+  });
+});
+
+describe("Nominatim sem número", () => {
+  it("tenta só a rua e avisa que é aproximado", async () => {
+    const d = deps({
+      "nominatim.openstreetmap.org": (url) =>
+        decodeURIComponent(url).includes("100") ? [] : [{ lat: String(CENTER.lat), lon: String(CENTER.lng), display_name: "Rua Antonio de Godoy, Mirassol" }],
+      overpass: overpassOk,
+    });
+    const [r] = await runStudy({ addresses: [{ text: "Rua Antonio de Godoy, 100" }], radius: 500, city: "Mirassol - SP" }, d, RIO_PRETO);
+    expect(r.status).toBe("ok");
+    expect(r.warnings.join(" ")).toMatch(/aproximada/);
   });
 });

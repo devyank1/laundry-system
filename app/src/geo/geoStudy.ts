@@ -37,7 +37,7 @@ export interface StudySource {
 
 export interface AddressResult {
   input: string;
-  status: "ok" | "endereco_nao_encontrado" | "municipio_sem_dados";
+  status: "ok" | "endereco_nao_encontrado" | "municipio_sem_dados" | "preparando_cidade" | "cidade_nao_encontrada";
   location: { lat: number; lng: number; label: string } | null;
   city: { code: number; name: string; uf: string } | null;
   score: { total: number; parts: ScorePart[]; missing: string[] } | null;
@@ -91,4 +91,14 @@ export function bestIndex(results: AddressResult[]): number | null {
     if (r.score && (best === null || r.score.total > results[best].score!.total)) best = i;
   });
   return results.filter((r) => r.score).length > 1 ? best : null;
+}
+
+/** Todos os endereços esperam a cidade ser preparada (primeira busca nela). */
+export function isPreparing(results: AddressResult[]): boolean {
+  return results.length > 0 && results.every((r) => r.status === "preparando_cidade");
+}
+
+/** Cidade digitada não encontrada: a mesma mensagem vale para todos. */
+export function cityProblem(results: AddressResult[]): string | null {
+  return results.length > 0 && results.every((r) => r.status === "cidade_nao_encontrada") ? (results[0].warnings[0] ?? null) : null;
 }

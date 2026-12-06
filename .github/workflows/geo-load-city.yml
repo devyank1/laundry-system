@@ -1,0 +1,68 @@
+# Geolocalizador: carrega uma cidade sob demanda (pedida pela Edge Function
+# "study") e, todo dia, esquece as cidades sem estudo há 30 dias.
+name: geo-load-city
+
+on:
+  repository_dispatch:
+    types: [geo-load-city]
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "Código IBGE do município (7 dígitos)"
+        required: true
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geo-${{ github.event.client_payload.code || github.event.inputs.code || 'evict' }}
+  cancel-in-progress: false
+
+jobs:
+  load:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: geo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: geo/package-lock.json
+      - run: npm ci
+      - name: Cache do CSV nacional de setores (IBGE)
+        uses: actions/cache@v4
+        with:
+          path: geo/.cache/BR_setores_CD2022.csv
+          key: ibge-setores-cd2022-v1
+      - name: Carregar município
+        env:
+          CODE: ${{ github.event.client_payload.code || github.event.inputs.code }}
+          GEO_DB_URL: ${{ secrets.GEO_DB_URL }}
+        run: node --experimental-strip-types etl/load-municipality.ts "$CODE"
+
+  evict:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: geo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: geo/package-lock.json
+      - run: npm ci
+      - name: Esquecer cidades sem uso há 30 dias
+        env:
+          GEO_DB_URL: ${{ secrets.GEO_DB_URL }}
+        run: node --experimental-strip-types etl/evict.ts 30

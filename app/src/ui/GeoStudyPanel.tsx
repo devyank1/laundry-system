@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CLASS_LABEL,
   VERDICT_CLASS,
   bestIndex,
+  cityProblem,
+  isPreparing,
   runGeoStudy,
   scoreBand,
   sendCompetitorFeedback,
@@ -15,6 +17,9 @@ import "./CardDialog.css";
 import "./GeoStudyPanel.css";
 
 const MAX_ADDRESSES = 3;
+/** Primeira busca numa cidade: tenta de novo a cada 20 s, por até 6 minutos. */
+export const PREPARE_RETRY_MS = 20_000;
+const PREPARE_MAX_TRIES = 18;
 
 const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`);
 const fmtDate = (d: string | null) => (d ? new Date(d + (d.length === 10 ? "T12:00:00" : "")).toLocaleDateString("pt-BR") : null);
@@ -29,6 +34,11 @@ export function GeoStudyPanel({ onClose }: { onClose: () => void }) {
   const [results, setResults] = useState<AddressResult[] | null>(null);
   const [studiedRadius, setStudiedRadius] = useState<500 | 1000>(500);
   const [corrected, setCorrected] = useState<Record<string, Verdict>>({});
+  const [preparing, setPreparing] = useState<string | null>(null);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (retry.current) clearTimeout(retry.current);
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -37,18 +47,40 @@ export function GeoStudyPanel({ onClose }: { onClose: () => void }) {
       setError("Informe a cidade e pelo menos um endereço.");
       return;
     }
+    if (retry.current) clearTimeout(retry.current);
+    setResults(null);
+    await attempt({ city: city.trim(), radius, addresses: filled.map((text) => ({ text })) }, 1);
+  }
+
+  async function attempt(req: Parameters<typeof runGeoStudy>[0], tryNo: number) {
     setBusy(true);
     setError(null);
     try {
-      const r = await runGeoStudy({ city: city.trim(), radius, addresses: filled.map((text) => ({ text })) });
-      setResults(r);
-      setStudiedRadius(radius);
-      setCorrected({});
+      const r = await runGeoStudy(req);
+      const problem = cityProblem(r);
+      if (problem) {
+        setPreparing(null);
+        setError(problem);
+      } else if (isPreparing(r)) {
+        if (tryNo >= PREPARE_MAX_TRIES) {
+          setPreparing(null);
+          setError("A preparação da cidade está demorando mais que o normal. Tente de novo em alguns minutos.");
+        } else {
+          setPreparing(r[0].warnings[0] ?? "Preparando os dados da cidade…");
+          retry.current = setTimeout(() => void attempt(req, tryNo + 1), PREPARE_RETRY_MS);
+          return;
+        }
+      } else {
+        setPreparing(null);
+        setResults(r);
+        setStudiedRadius(req.radius);
+        setCorrected({});
+      }
     } catch (err) {
+      setPreparing(null);
       setError(err instanceof Error ? err.message : "Não foi possível fazer o estudo.");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   async function correct(c: Competitor, verdict: Verdict) {
@@ -129,7 +161,13 @@ export function GeoStudyPanel({ onClose }: { onClose: () => void }) {
             {busy ? "Montando o estudo…" : "Fazer estudo"}
           </button>
         </div>
-        {busy && <p className="cd-hint">Leva até 1 minuto: consultamos o IBGE, o mapa e as lavanderias da região.</p>}
+        {preparing ? (
+          <p className="cd-notice" role="status">
+            {preparing}
+          </p>
+        ) : (
+          busy && <p className="cd-hint">Leva até 1 minuto: consultamos o IBGE, o mapa e as lavanderias da região.</p>
+        )}
         {error && (
           <p role="alert" className="cd-error">
             {error}

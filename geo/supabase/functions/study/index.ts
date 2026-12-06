@@ -2,7 +2,7 @@
 // POST { addresses, radius, city? }            → { results }
 // POST { action: "feedback", key, verdict }    → { ok: true }
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { runStudy, validateRequest, type StudyDeps } from "../_shared/study.ts";
+import { prepareCity, runStudy, validateRequest, type StudyDeps } from "../_shared/study.ts";
 import type { Feedback } from "../_shared/score.ts";
 
 const json = (status: number, body: unknown) =>
@@ -44,19 +44,43 @@ Deno.serve(async (req) => {
   const invalid = validateRequest(body);
   if (invalid) return json(400, { error: invalid });
 
-  // Limite diário por empresa (o app manda quem é em x-geo-client).
   const client = (req.headers.get("x-geo-client") ?? "").slice(0, 80);
   if (!client) return json(400, { error: "Cliente não informado." });
-  const { data: allowed, error: quotaError } = await db.rpc("take_study_quota", { p_client: client, p_limit: DAILY_LIMIT });
-  if (quotaError) return json(500, { error: "Não foi possível montar o estudo agora. Tente de novo." });
-  if (!allowed) return json(429, { error: `Limite de ${DAILY_LIMIT} estudos por dia atingido. Amanhã libera de novo.` });
 
   const deps: StudyDeps = {
     fetch,
-    async geocodeCnefe(city, uf, street, number) {
-      const { data, error } = await db.rpc("geocode_cnefe", { p_city: city, p_uf: uf, p_street: street, p_number: number });
+    async cityState(code) {
+      const { data, error } = await db.from("municipalities").select("status").eq("code", code).maybeSingle();
       if (error) throw error;
       return data;
+    },
+    async requestCityLoad(city) {
+      const { data, error } = await db.rpc("request_city_load", { p_code: city.code, p_name: city.name, p_uf: city.uf });
+      if (error) throw error;
+      return data === true;
+    },
+    async dispatchCityLoad(code) {
+      // Carregador: workflow "geo-load-city" no GitHub Actions.
+      const token = Deno.env.get("GEO_GITHUB_TOKEN");
+      const repo = Deno.env.get("GEO_GITHUB_REPO");
+      if (!token || !repo) {
+        // Sem carregador: deixa como "falhou" para o próximo pedido tentar de novo.
+        await db.from("municipalities").update({ status: "failed" }).eq("code", code).eq("status", "loading");
+        return false;
+      }
+      const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "geolocalizador" },
+        body: JSON.stringify({ event_type: "geo-load-city", client_payload: { code: String(code) } }),
+      });
+      if (!res.ok) {
+        console.error("dispatch failed", res.status);
+        await db.from("municipalities").update({ status: "failed" }).eq("code", code).eq("status", "loading");
+      }
+      return res.ok;
+    },
+    async touchCity(code) {
+      await db.rpc("touch_city", { p_code: code });
     },
     async studyArea(lat, lng, radius) {
       const { data, error } = await db.rpc("study_area", { p_lat: lat, p_lng: lng, p_radius_m: radius });
@@ -91,7 +115,16 @@ Deno.serve(async (req) => {
   };
 
   try {
-    return json(200, { results: await runStudy(body, deps) });
+    const prepared = await prepareCity(body, deps);
+    // Cidade sendo preparada (ou não encontrada): responde sem gastar o limite do dia.
+    if ("results" in prepared) return json(200, { results: prepared.results });
+
+    // Limite diário por empresa (o app manda quem é em x-geo-client).
+    const { data: allowed, error: quotaError } = await db.rpc("take_study_quota", { p_client: client, p_limit: DAILY_LIMIT });
+    if (quotaError) return json(500, { error: "Não foi possível montar o estudo agora. Tente de novo." });
+    if (!allowed) return json(429, { error: `Limite de ${DAILY_LIMIT} estudos por dia atingido. Amanhã libera de novo.` });
+
+    return json(200, { results: await runStudy(body, deps, prepared.city) });
   } catch (err) {
     console.error("study failed", err);
     return json(500, { error: "Não foi possível montar o estudo agora. Tente de novo." });

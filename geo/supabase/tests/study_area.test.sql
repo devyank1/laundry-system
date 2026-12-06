@@ -3,7 +3,7 @@ select plan(8);
 
 insert into public.sources (id, name, publisher, url, license) values
   ('cnefe2022', 'CNEFE 2022', 'IBGE', 'https://ftp.ibge.gov.br', 'Dados públicos');
-insert into public.municipalities (code, name, name_norm, uf) values (9999999, 'Cidade Teste', 'cidade teste', 'SP');
+insert into public.municipalities (code, name, uf) values (9999999, 'Cidade Teste', 'SP');
 
 -- centro de teste: -5.8200, -30.3800. 0,001° de latitude ≈ 111 m.
 insert into public.res_cells (municipality, cell_id, geom, houses, apartments, pop_est) values

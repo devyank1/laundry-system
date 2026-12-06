@@ -18,11 +18,9 @@ import {
   cellStats,
   classifyEstablishment,
   householdKind,
-  normalizeText,
   parseCsvLine,
   popPerHousehold,
   setorKey,
-  streetPoints,
   type Household,
   type PlaceKind,
 } from "./transform.ts";
@@ -130,6 +128,7 @@ async function insertBatches(client: pg.Client, table: string, cols: string[], r
 async function main() {
   const code = Number(process.argv[2]);
   const dbUrl = process.env.GEO_DB_URL;
+  if (!/^\d{7}$/.test(process.argv[2] ?? "")) throw new Error("Código IBGE inválido (7 dígitos).");
   if (!code || !dbUrl) throw new Error("Uso: GEO_DB_URL=... load-municipality.ts <código IBGE>");
   mkdirSync(CACHE, { recursive: true });
 
@@ -138,14 +137,12 @@ async function main() {
   const col = Object.fromEntries(header.map((h, i) => [h, i]));
 
   const households: Household[] = [];
-  const addresses: { tipo: string; titulo: string; nome: string; numero: string; lat: number; lng: number }[] = [];
   const places: { kind: PlaceKind; name: string | null; lat: number; lng: number; id: string; setor: string }[] = [];
   for (const line of lines) {
     const f = line.split(";");
     const lat = Number(f[col.LATITUDE]);
     const lng = Number(f[col.LONGITUDE]);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
-    addresses.push({ tipo: f[col.NOM_TIPO_SEGLOGR], titulo: f[col.NOM_TITULO_SEGLOGR], nome: f[col.NOM_SEGLOGR], numero: f[col.NUM_ENDERECO], lat, lng });
     const setor = setorKey(f[col.COD_SETOR]);
     const especie = f[col.COD_ESPECIE];
     const kind = householdKind(especie, f[col.COD_TIPO_ESPECI]);
@@ -158,7 +155,6 @@ async function main() {
     if (placeKind) places.push({ kind: placeKind, name: name || null, lat, lng, id: f[col.COD_UNICO_ENDERECO], setor });
   }
 
-  const streets = streetPoints(addresses);
   const cells = aggregateCells(households, setores.pop, setores.cityAvg);
   const stats = cellStats(cells);
   const apartments = households.filter((h) => h.kind === "apartments").length;
@@ -176,22 +172,14 @@ async function main() {
       );
     }
     await client.query(
-      `insert into public.municipalities (code, name, name_norm, uf, loaded_at, households, apartments, cell_households_median, cell_households_p90)
-       values ($1,$2,$8,$3, now(), $4,$5,$6,$7)
-       on conflict (code) do update set name = excluded.name, name_norm = excluded.name_norm, uf = excluded.uf, loaded_at = now(),
+      `insert into public.municipalities (code, name, uf, loaded_at, households, apartments, cell_households_median, cell_households_p90, status, last_used_at)
+       values ($1,$2,$3, now(), $4,$5,$6,$7, 'ready', now())
+       on conflict (code) do update set name = excluded.name, uf = excluded.uf, loaded_at = now(), status = 'ready', last_used_at = now(),
          households = excluded.households, apartments = excluded.apartments,
          cell_households_median = excluded.cell_households_median, cell_households_p90 = excluded.cell_households_p90`,
-      [code, setores.name, uf, households.length, apartments, stats.median, stats.p90, normalizeText(setores.name)],
+      [code, setores.name, uf, households.length, apartments, stats.median, stats.p90],
     );
     await client.query("delete from public.res_cells where municipality = $1", [code]);
-    await client.query("delete from public.street_points where municipality = $1", [code]);
-    await insertBatches(
-      client,
-      "street_points",
-      ["municipality", "street", "street_label", "number", "geom"],
-      streets.map((s) => [code, s.street, s.street_label, s.number, `SRID=4326;POINT(${s.lng} ${s.lat})`]),
-      4,
-    );
     await client.query("delete from public.places where municipality = $1 and source_id = 'ibge_cnefe_2022'", [code]);
     await insertBatches(
       client,
@@ -222,7 +210,6 @@ async function main() {
       households: households.length,
       apartments,
       cells: cells.length,
-      street_points: streets.length,
       cell_median: stats.median,
       cell_p90: stats.p90,
       places: byKind,
@@ -231,7 +218,20 @@ async function main() {
   );
 }
 
-main().catch((err) => {
+/** Carga que falhou: marca a cidade, para o próximo estudo pedir de novo. */
+async function markFailed(code: number, dbUrl: string): Promise<void> {
+  const client = new pg.Client({ connectionString: dbUrl });
+  try {
+    await client.connect();
+    await client.query("update public.municipalities set status = 'failed' where code = $1 and status = 'loading'", [code]);
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
+main().catch(async (err) => {
   console.error(err instanceof Error ? err.message : err);
+  const code = Number(process.argv[2]);
+  if (Number.isInteger(code) && process.env.GEO_DB_URL) await markFailed(code, process.env.GEO_DB_URL).catch(() => {});
   process.exit(1);
 });

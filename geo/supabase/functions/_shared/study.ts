@@ -61,20 +61,33 @@ export interface SourceRow {
   loaded_at: string | null;
 }
 
-export type CnefeGeocode =
-  | { status: "ok"; lat: number; lng: number; number: number; street: string; similarity: number; city: string; uf: string }
-  | { status: "cidade_sem_dados" | "rua_nao_encontrada" };
+/** Município do IBGE já identificado (código de 7 dígitos). */
+export interface CityRef {
+  code: number;
+  name: string;
+  uf: string;
+}
+
+export interface CityState {
+  status: "loading" | "ready" | "failed";
+}
 
 export interface StudyDeps {
   fetch: typeof fetch;
-  /** geocodificador pelo endereço do CNEFE (rua parecida + número mais próximo) */
-  geocodeCnefe?(city: string, uf: string | null, street: string, number: number | null): Promise<CnefeGeocode>;
   studyArea(lat: number, lng: number, radius: number): Promise<AreaRow>;
   municipality(code: number): Promise<CityRow | null>;
   feedback(keys: string[]): Promise<Record<string, Feedback>>;
   sources(ids: string[]): Promise<SourceRow[]>;
   cacheGet(key: string): Promise<unknown | null>;
   cacheSet(key: string, payload: unknown, ttlSeconds: number): Promise<void>;
+  /** situação da cidade na base (null = nunca carregada ou já esquecida) */
+  cityState?(code: number): Promise<CityState | null>;
+  /** marca a carga como pedida; true = quem chamou deve disparar o carregador */
+  requestCityLoad?(city: CityRef): Promise<boolean>;
+  /** dispara o carregador (GitHub Actions); false = não configurado */
+  dispatchCityLoad?(code: number): Promise<boolean>;
+  /** marca a cidade como usada agora (adia o esquecimento de 30 dias) */
+  touchCity?(code: number): Promise<void>;
   env: { tomtomKey?: string; googleKey?: string };
   sleep?: (ms: number) => Promise<void>;
 }
@@ -91,7 +104,7 @@ export interface Competitor {
   rating: number | null;
 }
 
-export type AddressStatus = "ok" | "endereco_nao_encontrado" | "municipio_sem_dados";
+export type AddressStatus = "ok" | "endereco_nao_encontrado" | "municipio_sem_dados" | "preparando_cidade" | "cidade_nao_encontrada";
 
 export interface AddressResult {
   input: string;
@@ -116,6 +129,7 @@ const EXTERNAL_SOURCES: Record<string, SourceRow> = {
   osm: { id: "osm", name: "OpenStreetMap (Overpass API)", publisher: "Colaboradores do OpenStreetMap", url: "https://www.openstreetmap.org/copyright", license: "ODbL", ref_date: null, loaded_at: null },
   nominatim: { id: "nominatim", name: "Nominatim (geocodificação)", publisher: "OpenStreetMap", url: "https://nominatim.org", license: "ODbL", ref_date: null, loaded_at: null },
   tomtom_flow: { id: "tomtom_flow", name: "TomTom Traffic Flow", publisher: "TomTom", url: "https://developer.tomtom.com/traffic-api", license: "Termos TomTom", ref_date: null, loaded_at: null },
+  google_geocoding: { id: "google_geocoding", name: "Google Geocoding", publisher: "Google", url: "https://developers.google.com/maps/documentation/geocoding", license: "Termos Google Maps Platform", ref_date: null, loaded_at: null },
   google_places: { id: "google_places", name: "Google Places", publisher: "Google", url: "https://developers.google.com/maps/documentation/places/web-service", license: "Termos Google Maps Platform", ref_date: null, loaded_at: null },
 };
 
@@ -178,65 +192,100 @@ async function getJson(deps: StudyDeps, url: string, init?: RequestInit): Promis
   return res.json();
 }
 
-const ABBREV: Record<string, string> = {
-  av: "avenida", avda: "avenida", r: "rua", al: "alameda", tv: "travessa", trav: "travessa", pc: "praca", pca: "praca",
-  rod: "rodovia", est: "estrada", pres: "presidente", dr: "doutor", prof: "professor", profa: "professora",
-  cel: "coronel", gen: "general", mal: "marechal", eng: "engenheiro", sen: "senador", dep: "deputado",
-  gov: "governador", sta: "santa", sto: "santo", n: "", no: "", nº: "",
-};
 const UFS = new Set("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" "));
 
-function normalizeStreet(s: string): string {
-  return normalizeName(s.replace(/\./g, " "))
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .map((w) => (w in ABBREV ? ABBREV[w] : w))
-    .filter(Boolean)
-    .join(" ");
-}
-
-function splitCity(raw: string): { city: string | null; uf: string | null } {
+/** "São José do Rio Preto - SP" → nome normalizado e UF (se houver). */
+export function splitCity(raw: string): { name: string; uf: string | null } {
   const m = raw.trim().match(/^(.*?)(?:\s*[-/,]\s*([A-Za-z]{2}))?\s*$/);
   const uf = m?.[2]?.toUpperCase() ?? null;
-  const city = normalizeName((uf && UFS.has(uf) ? m![1] : raw).replace(/[^\p{L}\s]/gu, " ")).replace(/\s+/g, " ").trim();
-  return { city: city || null, uf: uf && UFS.has(uf) ? uf : null };
+  const base = uf && UFS.has(uf) ? m![1] : raw;
+  const name = normalizeName(base.replace(/[^\p{L}\s']/gu, " ")).replace(/\s+/g, " ").trim();
+  return { name, uf: uf && UFS.has(uf) ? uf : null };
 }
 
-/** "Av. Pres. Castelo Branco, 1000 - Centro, Rio Preto/SP" → rua, número, cidade, UF. */
-export function parseAddress(text: string, cityField?: string): { street: string; number: number | null; city: string | null; uf: string | null } {
-  const m = text.match(/^(.*?)[,\s]+(?:n[º°o.]?\s*)?(\d{1,6})\b(.*)$/i);
-  const streetRaw = m ? m[1] : text.split(/[,-]/)[0];
-  const number = m ? Number(m[2]) : null;
-  let place = cityField ? splitCity(cityField) : { city: null as string | null, uf: null as string | null };
-  if (!place.city && m) {
-    const tail = m[3].split(",").map((s) => s.trim()).filter(Boolean);
-    if (tail.length) place = splitCity(tail[tail.length - 1]);
+const IBGE_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado";
+
+/** Lista dos municípios do IBGE (código, nome, UF), guardada 30 dias. */
+async function municipalities(deps: StudyDeps): Promise<[number, string, string][]> {
+  return cached(deps, "ibge:municipios", 30 * DAY, async () => {
+    const rows = (await getJson(deps, IBGE_MUNICIPIOS)) as Record<string, unknown>[];
+    return rows.map((r) => [Number(r["municipio-id"]), String(r["municipio-nome"]), String(r["UF-sigla"])] as [number, string, string]);
+  });
+}
+
+export type CityMatch = { city: CityRef } | { error: string };
+
+/** Acha o município digitado: nome exato; senão, nome que contém o digitado, se só um bater. */
+export async function resolveCity(deps: StudyDeps, raw: string): Promise<CityMatch> {
+  const typed = splitCity(raw);
+  if (typed.name.length < 3) return { error: "Informe a cidade." };
+  const all = (await municipalities(deps)).filter(([, , uf]) => !typed.uf || uf === typed.uf);
+  const named = all.map(([code, name, uf]) => ({ code, name, uf, norm: normalizeName(name) }));
+  const exact = named.filter((m) => m.norm === typed.name);
+  const pick = exact.length > 0 ? exact : named.filter((m) => ` ${m.norm} `.includes(` ${typed.name} `));
+  if (pick.length === 1) return { city: { code: pick[0].code, name: pick[0].name, uf: pick[0].uf } };
+  if (pick.length > 1) {
+    const options = pick.slice(0, 4).map((m) => `${m.name}/${m.uf}`).join(", ");
+    return { error: `Mais de uma cidade com esse nome (${options}). Escreva o nome completo e o estado, como "${pick[0].name} - ${pick[0].uf}".` };
   }
-  return { street: normalizeStreet(streetRaw), number, city: place.city, uf: place.uf };
+  return { error: `Cidade "${raw.trim()}" não encontrada. Escreva o nome completo e o estado, como "São José do Rio Preto - SP".` };
 }
 
-async function geocodeByCnefe(deps: StudyDeps, text: string, city?: string): Promise<{ lat: number; lng: number; label: string; note?: string } | null> {
-  if (!deps.geocodeCnefe) return null;
-  const a = parseAddress(text, city);
-  if (!a.city || a.street.length < 3) return null;
-  const r = await deps.geocodeCnefe(a.city, a.uf, a.street, a.number);
-  if (r.status !== "ok") return null;
-  const note = a.number !== null && Math.abs(r.number - a.number) > 10 ? `Número ${a.number} não está no cadastro do IBGE; número mais próximo encontrado: ${r.number}.` : undefined;
-  return { lat: r.lat, lng: r.lng, label: `${r.street}, ${r.number} · ${r.city}/${r.uf}`, note };
+type Located = { lat: number; lng: number; label: string; note?: string; via?: string };
+
+/** Endereço → coordenada. Google Geocoding quando há chave; senão Nominatim (OpenStreetMap). */
+async function geocode(deps: StudyDeps, text: string, city: CityRef | null, cityText?: string): Promise<Located | null> {
+  if (deps.env.googleKey) return googleGeocode(deps, text, city, cityText);
+  const exact = await nominatim(deps, text, city, cityText);
+  if (exact) return exact;
+  // O OpenStreetMap quase não tem numeração no Brasil: tenta só a rua.
+  const streetOnly = text.replace(/[,\s]+(?:n[º°o.]?\s*)?\d{1,6}\b.*$/i, "").trim();
+  if (!streetOnly || streetOnly === text.trim()) return null;
+  const approx = await nominatim(deps, streetOnly, city, cityText);
+  return approx && { ...approx, note: "Localização aproximada: o número não foi encontrado no mapa, usamos um ponto da rua." };
 }
 
-async function geocode(deps: StudyDeps, text: string, city?: string): Promise<{ lat: number; lng: number; label: string } | null> {
-  const q = city && !normalizeName(text).includes(normalizeName(city)) ? `${text}, ${city}` : text;
-  return cached(deps, `geo:${normalizeName(q)}`, 30 * DAY, async () => {
+async function nominatim(deps: StudyDeps, text: string, city: CityRef | null, cityText?: string): Promise<Located | null> {
+  const where = city ? `${city.name} - ${city.uf}` : cityText;
+  const q = where && !normalizeName(text).includes(normalizeName(where.split(" - ")[0])) ? `${text}, ${where}` : text;
+  const r = await cached(deps, `geo:${normalizeName(q)}`, 30 * DAY, async () => {
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=br&limit=1&q=${encodeURIComponent(q)}`;
     const rows = (await getJson(deps, url, { headers: { "User-Agent": USER_AGENT, "Accept-Language": "pt-BR" } })) as {
       lat: string;
       lon: string;
       display_name: string;
     }[];
-    const r = rows[0];
-    return r ? { lat: Number(r.lat), lng: Number(r.lon), label: r.display_name } : null;
+    const first = rows[0];
+    return first ? { lat: Number(first.lat), lng: Number(first.lon), label: first.display_name } : null;
   });
+  return r && { ...r, via: "nominatim" };
+}
+
+async function googleGeocode(deps: StudyDeps, text: string, city: CityRef | null, cityText?: string): Promise<Located | null> {
+  const where = city ? `${city.name} - ${city.uf}` : cityText;
+  const address = where ? `${text}, ${where}` : text;
+  const components = ["country:BR", ...(city ? [`administrative_area:${city.uf}`] : [])].join("|");
+  const r = await cached(deps, `gg:${normalizeName(address)}`, 30 * DAY, async () => {
+    const url =
+      `https://maps.googleapis.com/maps/api/geocode/json?language=pt-BR&region=br` +
+      `&address=${encodeURIComponent(address)}&components=${encodeURIComponent(components)}&key=${encodeURIComponent(deps.env.googleKey!)}`;
+    const d = (await getJson(deps, url)) as {
+      status: string;
+      results?: { formatted_address: string; geometry: { location: { lat: number; lng: number }; location_type: string } }[];
+    };
+    if (d.status === "ZERO_RESULTS") return null;
+    if (d.status !== "OK" || !d.results?.length) throw new Error(`Geocoding: ${d.status}`);
+    const g = d.results[0];
+    return { lat: g.geometry.location.lat, lng: g.geometry.location.lng, label: g.formatted_address, precise: g.geometry.location_type === "ROOFTOP" || g.geometry.location_type === "RANGE_INTERPOLATED" };
+  });
+  if (!r) return null;
+  return {
+    lat: r.lat,
+    lng: r.lng,
+    label: r.label,
+    via: "google_geocoding",
+    note: r.precise ? undefined : "Localização aproximada: o número não foi encontrado, usamos o centro da rua ou do bairro.",
+  };
 }
 
 /** Servidores públicos do Overpass, em ordem; o próximo entra se um falhar ou demorar. */
@@ -392,7 +441,8 @@ async function studyOne(
   deps: StudyDeps,
   input: StudyRequest["addresses"][number],
   req: StudyRequest,
-  geocoded: { lat: number; lng: number; label: string; note?: string; via?: string } | null,
+  geocoded: Located | null,
+  cityRef: CityRef | null,
 ): Promise<AddressResult> {
   const inputText = "text" in input ? input.text : `${input.lat}, ${input.lng}`;
   const empty: AddressResult = {
@@ -402,7 +452,7 @@ async function studyOne(
   if (!geocoded) return { ...empty, status: "endereco_nao_encontrado", warnings: ["Endereço não encontrado. Confira rua, número e cidade."] };
   const { lat, lng } = geocoded;
   const usedSources = new Set<string>();
-  if (geocoded.via === "nominatim") usedSources.add("nominatim");
+  if (geocoded.via) usedSources.add(geocoded.via);
 
   const radius = req.radius;
   const [areaRow, osm, congestion, google] = await Promise.all([
@@ -413,16 +463,24 @@ async function studyOne(
   ]);
   const warnings: string[] = geocoded.note ? [geocoded.note] : [];
 
-  if (areaRow.nearest_km === null || areaRow.nearest_km > NO_DATA_KM || areaRow.nearest_municipality === null) {
+  const location = { lat: geocoded.lat, lng: geocoded.lng, label: geocoded.label };
+  const outside =
+    areaRow.nearest_km === null || areaRow.nearest_km > NO_DATA_KM || areaRow.nearest_municipality === null ||
+    (cityRef !== null && !areaRow.municipalities.includes(cityRef.code) && areaRow.nearest_municipality !== cityRef.code);
+  if (outside) {
     return {
       ...empty,
       status: "municipio_sem_dados",
-      location: geocoded,
-      warnings: ["Ainda não temos os dados do IBGE deste município. Peça a carga da cidade ao administrador."],
+      location,
+      warnings: [
+        cityRef
+          ? `O endereço encontrado fica fora de ${cityRef.name}/${cityRef.uf}. Confira a rua e o número.`
+          : "Ainda não temos os dados do IBGE deste município.",
+      ],
     };
   }
-  const city = await deps.municipality(areaRow.nearest_municipality);
-  if (!city) return { ...empty, status: "municipio_sem_dados", location: geocoded, warnings: ["Município sem dados carregados."] };
+  const city = await deps.municipality(cityRef?.code ?? areaRow.nearest_municipality!);
+  if (!city) return { ...empty, status: "municipio_sem_dados", location, warnings: ["Município sem dados carregados."] };
   usedSources.add("ibge_cnefe_2022");
   usedSources.add("ibge_setores_2022");
   if (areaRow.municipalities.length > 1) warnings.push("O raio passa por mais de um município; os números somam os dois.");
@@ -490,7 +548,7 @@ async function studyOne(
   return {
     input: inputText,
     status: "ok",
-    location: { lat: geocoded.lat, lng: geocoded.lng, label: geocoded.label },
+    location,
     city: { code: city.code, name: city.name, uf: city.uf },
     score,
     area,
@@ -503,25 +561,51 @@ async function studyOne(
   };
 }
 
-export async function runStudy(req: StudyRequest, deps: StudyDeps): Promise<AddressResult[]> {
+/**
+ * Antes do estudo: acha a cidade digitada e confere se os dados dela estão na
+ * base. Se não estão, pede a carga (uma só vez) e devolve "preparando_cidade"
+ * para todos os endereços; o estudo não conta no limite do dia.
+ */
+export async function prepareCity(req: StudyRequest, deps: StudyDeps): Promise<{ city: CityRef } | { results: AddressResult[] }> {
+  const blank = (input: string, status: AddressStatus, warning: string): AddressResult => ({
+    input, status, location: null, city: null, score: null, area: null,
+    competitors: [], movement: null, students: null, points: [], warnings: [warning], sources: [],
+  });
+  const inputs = req.addresses.map((a) => ("text" in a ? a.text : `${a.lat}, ${a.lng}`));
+  if (!req.city) return { results: inputs.map((i) => blank(i, "cidade_nao_encontrada", "Informe a cidade.")) };
+  const match = await resolveCity(deps, req.city);
+  if ("error" in match) return { results: inputs.map((i) => blank(i, "cidade_nao_encontrada", match.error)) };
+  const { city } = match;
+
+  const state = deps.cityState ? await deps.cityState(city.code) : { status: "ready" as const };
+  if (state?.status === "ready") return { city };
+
+  const mustDispatch = deps.requestCityLoad ? await deps.requestCityLoad(city) : false;
+  let dispatched = true;
+  if (mustDispatch) dispatched = deps.dispatchCityLoad ? await deps.dispatchCityLoad(city.code).catch(() => false) : false;
+  const msg = dispatched
+    ? `Preparando os dados de ${city.name}/${city.uf} (IBGE). É a primeira busca nesta cidade: leva cerca de 2 minutos e o estudo continua sozinho.`
+    : `Os dados de ${city.name}/${city.uf} ainda não estão carregados e a carga automática não está ligada. Avise o administrador.`;
+  const results = inputs.map((i) => blank(i, "preparando_cidade", msg));
+  for (const r of results) r.city = city;
+  return { results };
+}
+
+export async function runStudy(req: StudyRequest, deps: StudyDeps, city: CityRef | null = null): Promise<AddressResult[]> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   // Nominatim pede no máximo 1 requisição por segundo: geocodifica em sequência.
-  const located: ({ lat: number; lng: number; label: string; note?: string; via?: string } | null)[] = [];
-  let calledNominatim = false;
+  const located: (Located | null)[] = [];
+  let first = true;
   for (const a of req.addresses) {
     if ("text" in a) {
-      const byCnefe = await geocodeByCnefe(deps, a.text.trim(), req.city).catch(() => null);
-      if (byCnefe) {
-        located.push({ ...byCnefe, via: "cnefe" });
-        continue;
-      }
-      if (calledNominatim) await sleep(1100);
-      calledNominatim = true;
-      const r = await geocode(deps, a.text.trim(), req.city).catch(() => null);
-      located.push(r && { ...r, via: "nominatim" });
+      if (!first && !deps.env.googleKey) await sleep(1100);
+      first = false;
+      located.push(await geocode(deps, a.text.trim(), city, req.city).catch(() => null));
     } else {
       located.push({ lat: a.lat, lng: a.lng, label: `${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}` });
     }
   }
-  return Promise.all(req.addresses.map((a, i) => studyOne(deps, a, req, located[i])));
+  const results = await Promise.all(req.addresses.map((a, i) => studyOne(deps, a, req, located[i], city)));
+  if (city && deps.touchCity && results.some((r) => r.status === "ok")) await deps.touchCity(city.code).catch(() => {});
+  return results;
 }

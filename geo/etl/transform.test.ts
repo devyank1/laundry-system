@@ -84,27 +84,3 @@ describe("aggregateCells", () => {
   });
 });
 
-import { normalizeText, streetPoints } from "./transform.ts";
-
-describe("streetPoints", () => {
-  it("um ponto por rua a cada 10 números; ignora sem número", () => {
-    const base = { tipo: "AVENIDA", titulo: "PRESIDENTE", nome: "CASTELO BRANCO", lat: -20.8, lng: -49.3 };
-    const pts = streetPoints([
-      { ...base, numero: "1001" },
-      { ...base, numero: "1005" },
-      { ...base, numero: "1012" },
-      { ...base, numero: "0" },
-      { ...base, numero: "" },
-      { tipo: "RUA", titulo: "", nome: "SÃO PAULO", numero: "7", lat: 1, lng: 2 },
-    ]);
-    expect(pts.map((p) => [p.street, p.number])).toEqual([
-      ["avenida presidente castelo branco", 1001],
-      ["avenida presidente castelo branco", 1012],
-      ["rua sao paulo", 7],
-    ]);
-    expect(pts[2].street_label).toBe("RUA SÃO PAULO");
-  });
-  it("normalizeText", () => {
-    expect(normalizeText("  São José do Rio-Preto ")).toBe("sao jose do rio preto");
-  });
-});

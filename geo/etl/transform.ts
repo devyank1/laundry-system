@@ -122,31 +122,3 @@ export function cellStats(cells: Cell[]): { median: number; p90: number } {
   return { median: at(0.5), p90: at(0.9) };
 }
 
-/** Sem acento, minúsculo, espaços simples (mesma regra do geocodificador). */
-export function normalizeText(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-}
-
-export interface StreetPoint {
-  street: string;
-  street_label: string;
-  number: number;
-  lat: number;
-  lng: number;
-}
-
-/** Um ponto por rua a cada 10 números (o primeiro endereço de cada faixa). */
-export function streetPoints(
-  rows: Iterable<{ tipo: string; titulo: string; nome: string; numero: string; lat: number; lng: number }>,
-): StreetPoint[] {
-  const seen = new Map<string, StreetPoint>();
-  for (const r of rows) {
-    const number = Number(r.numero);
-    if (!Number.isInteger(number) || number <= 0 || !r.nome.trim()) continue;
-    const label = [r.tipo, r.titulo, r.nome].map((s) => s.trim()).filter(Boolean).join(" ");
-    const street = normalizeText(label);
-    const key = `${street}|${Math.floor(number / 10)}`;
-    if (!seen.has(key)) seen.set(key, { street, street_label: label, number, lat: r.lat, lng: r.lng });
-  }
-  return [...seen.values()];
-}

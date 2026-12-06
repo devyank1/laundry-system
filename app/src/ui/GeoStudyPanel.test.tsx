@@ -129,3 +129,41 @@ describe("GeoStudyPanel", () => {
     expect(screen.getByText(/vale para os próximos estudos/)).toBeInTheDocument();
   });
 });
+
+describe("GeoStudyPanel: primeira busca numa cidade", () => {
+  const preparing = (): AddressResult =>
+    result({ status: "preparando_cidade", score: null, location: null, competitors: [], sources: [], warnings: ["Preparando os dados de Mirassol/SP (IBGE). É a primeira busca nesta cidade: leva cerca de 2 minutos e o estudo continua sozinho."] });
+
+  it("mostra que está preparando e tenta de novo sozinho até sair o estudo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      runGeoStudy.mockResolvedValueOnce([preparing()]).mockResolvedValueOnce([preparing()]).mockResolvedValueOnce([result()]);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<GeoStudyPanel onClose={() => {}} />);
+      await user.type(screen.getByLabelText("Cidade"), "Mirassol - SP");
+      await user.type(screen.getByLabelText("Endereço 1"), "Rua A, 1");
+      await user.click(screen.getByRole("button", { name: "Fazer estudo" }));
+      expect(await screen.findByRole("status")).toHaveTextContent("Preparando os dados de Mirassol/SP");
+      expect(screen.getByRole("button", { name: "Montando o estudo…" })).toBeDisabled();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await screen.findByText("93")).toBeInTheDocument();
+      expect(runGeoStudy).toHaveBeenCalledTimes(3);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cidade não encontrada aparece como erro do formulário", async () => {
+    runGeoStudy.mockResolvedValue([
+      result({ status: "cidade_nao_encontrada", score: null, location: null, competitors: [], warnings: ['Cidade "Atlantida" não encontrada. Escreva o nome completo e o estado.'] }),
+    ]);
+    render(<GeoStudyPanel onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "Atlantida");
+    await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("não encontrada");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+});
