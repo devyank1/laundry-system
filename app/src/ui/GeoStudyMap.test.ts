@@ -40,6 +40,9 @@ describe("studyGeoJson", () => {
     expect(g.concorrentes.features).toHaveLength(1);
     expect(g.concorrentes.features[0].properties).toMatchObject({ color: "#dc2626", label: "LAVA · 100 m" });
     expect(g.pontos.features).toHaveLength(1);
+    // Concorrente só do Google não vai para o mapa (termos do Google Maps).
+    const onlyGoogle = { ...a, competitors: [{ ...comp, key: "gpid:x", onMap: false }] } as unknown as AddressResult;
+    expect(studyGeoJson([onlyGoogle], 500).concorrentes.features).toHaveLength(0);
     expect(g.pontos.features[0].properties).toEqual({ kind: "superior", label: "Faculdade" });
   });
 

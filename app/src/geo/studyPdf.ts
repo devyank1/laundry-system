@@ -58,7 +58,8 @@ export function exportStudyPdf(
       for (const c of r.competitors) {
         const fixed = meta.corrected[c.key];
         const cls = fixed ? VERDICT_CLASS[fixed] : c.class;
-        text(`• ${c.name} — ${c.dist_m} m — ${CLASS_LABEL[cls]}${fixed ? " (corrigido)" : ""}`, 9, false, [70, 70, 70]);
+        const google = c.sources.includes("google_places") ? " — Google Maps" : "";
+        text(`• ${c.name} — ${c.dist_m} m — ${CLASS_LABEL[cls]}${fixed ? " (corrigido)" : ""}${google}`, 9, false, [70, 70, 70]);
       }
     }
     y += 4;

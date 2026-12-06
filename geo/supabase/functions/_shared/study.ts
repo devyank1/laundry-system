@@ -104,6 +104,8 @@ export interface Competitor {
   sources: string[];
   reviews: number | null;
   rating: number | null;
+  /** false = só o Google achou: os termos do Google Maps não deixam mostrar num mapa que não seja dele */
+  onMap: boolean;
 }
 
 export type AddressStatus = "ok" | "endereco_nao_encontrado" | "municipio_sem_dados" | "preparando_cidade" | "cidade_nao_encontrada";
@@ -436,7 +438,8 @@ const MAGNET_TYPES = ["supermarket", "grocery_store", "convenience_store", "bake
 async function googleMagnets(deps: StudyDeps, lat: number, lng: number, radius: number): Promise<number | null> {
   const key = deps.env.googleKey;
   if (!key) return null;
-  return cached(deps, `gm:${lat.toFixed(4)},${lng.toFixed(4)}:${radius}`, 30 * DAY, async () => {
+  // Só a contagem é guardada, e por 1 dia.
+  return cached(deps, `gm:${lat.toFixed(4)},${lng.toFixed(4)}:${radius}`, DAY, async () => {
     const d = (await getJson(deps, "https://places.googleapis.com/v1/places:searchNearby", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.id" },
@@ -463,7 +466,9 @@ interface GooglePlace {
 async function googlePlaces(deps: StudyDeps, lat: number, lng: number, radius: number): Promise<GooglePlace[] | null> {
   const key = deps.env.googleKey;
   if (!key) return null;
-  return cached(deps, `gp:${lat.toFixed(4)},${lng.toFixed(4)}:${radius}`, 30 * DAY, async () => {
+  // Sem cache: os termos do Google Maps só deixam guardar o place_id; nome, nota e avaliações
+  // são buscados a cada estudo e nunca vão para o banco.
+  {
     const d = (await getJson(deps, "https://places.googleapis.com/v1/places:searchNearby", {
       method: "POST",
       headers: {
@@ -496,7 +501,7 @@ async function googlePlaces(deps: StudyDeps, lat: number, lng: number, radius: n
       reviews: p.userRatingCount ?? 0,
       rating: p.rating ?? null,
     }));
-  });
+  }
 }
 
 interface Candidate {
@@ -508,6 +513,8 @@ interface Candidate {
   closed: boolean;
   reviews: number | null;
   rating: number | null;
+  /** place_id do Google, quando o Google achou */
+  placeId?: string;
 }
 
 function merge(list: Candidate[], c: Candidate): void {
@@ -521,6 +528,7 @@ function merge(list: Candidate[], c: Candidate): void {
   same.closed ||= c.closed;
   same.reviews = c.reviews ?? same.reviews;
   same.rating = c.rating ?? same.rating;
+  same.placeId ??= c.placeId;
 }
 
 async function studyOne(
@@ -592,11 +600,13 @@ async function studyOne(
         name: g.name, lat: g.lat, lng: g.lng, sources: ["google_places"],
         confirmed: g.status === "OPERATIONAL" && g.reviews > 0,
         closed: g.status === "CLOSED_PERMANENTLY" || g.status === "CLOSED_TEMPORARILY",
-        reviews: g.reviews, rating: g.rating,
+        reviews: g.reviews, rating: g.rating, placeId: g.id,
       });
     }
   }
-  const keys = candidates.map((c) => placeKey(c.name, c.lat, c.lng));
+  // Lugar só do Google: a correção do vendedor fica presa ao place_id (o único dado do Google que pode ser guardado).
+  const googleOnly = (c: Candidate) => c.sources.every((s) => s === "google_places");
+  const keys = candidates.map((c) => (googleOnly(c) && c.placeId ? `gpid:${c.placeId}` : placeKey(c.name, c.lat, c.lng)));
   const fb = keys.length ? await deps.feedback(keys) : {};
   const competitors: Competitor[] = candidates
     .map((c, i) => ({
@@ -609,6 +619,7 @@ async function studyOne(
       sources: c.sources,
       reviews: c.reviews,
       rating: c.rating,
+      onMap: !googleOnly(c),
     }))
     .sort((a, b) => a.dist_m - b.dist_m);
 

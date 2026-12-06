@@ -23,6 +23,8 @@ export interface Competitor {
   sources: string[];
   reviews: number | null;
   rating: number | null;
+  /** false = só o Google achou: não pode aparecer no nosso mapa (termos do Google Maps). Versões antigas não mandam. */
+  onMap?: boolean;
 }
 
 export interface StudySource {
