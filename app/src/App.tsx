@@ -6,6 +6,7 @@ import { NotificationsButton, SupportButton, ThemeToggle, UserMenu, type Notice 
 import { AdminPanel } from "./ui/AdminPanel";
 import { CompanyPanel } from "./ui/CompanyPanel";
 import { MyDataPanel } from "./ui/MyDataPanel";
+import { GeoStudyPanel } from "./ui/GeoStudyPanel";
 import { ClientsPanel } from "./ui/ClientsPanel";
 import { MeetingBar } from "./ui/MeetingBar";
 import { RoiCalculator } from "./roi/RoiCalculator";
@@ -82,6 +83,7 @@ export function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showCompany, setShowCompany] = useState(false);
   const [showMyData, setShowMyData] = useState(false);
+  const [showGeo, setShowGeo] = useState(false);
   const [showClients, setShowClients] = useState(false);
   const isEmpresa = profile?.role === "empresa";
   // Cargo e foto do cadastro pro menu do nome; recarrega ao fechar "Meus dados".
@@ -144,6 +146,11 @@ export function App() {
             </button>
           )}
           {(isEmpresa || isAdmin) && (
+            <button type="button" title="Compare até 3 endereços para abrir a lavanderia" onClick={() => setShowGeo(true)}>
+              Estudo de ponto
+            </button>
+          )}
+          {(isEmpresa || isAdmin) && (
             <button type="button" title="Seu telefone, cargo e foto" onClick={() => setShowMyData(true)}>
               Meus dados
             </button>
@@ -198,6 +205,12 @@ export function App() {
       {isEmpresa && showClients && (
         <RequireRole roles={["empresa"]}>
           <ClientsPanel onClose={() => setShowClients(false)} />
+        </RequireRole>
+      )}
+
+      {(isEmpresa || isAdmin) && showGeo && (
+        <RequireRole roles={["empresa", "admin"]}>
+          <GeoStudyPanel onClose={() => setShowGeo(false)} />
         </RequireRole>
       )}
 
