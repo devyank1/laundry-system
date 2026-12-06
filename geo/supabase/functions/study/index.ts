@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
     async cacheSet(key, payload, ttl) {
       await db.from("api_cache").upsert({ key, payload, expires_at: new Date(Date.now() + ttl * 1000).toISOString() });
     },
-    env: { tomtomKey: Deno.env.get("TOMTOM_KEY") ?? undefined, googleKey: Deno.env.get("GOOGLE_PLACES_KEY") ?? undefined },
+    env: { tomtomKey: Deno.env.get("TOMTOM_KEY") ?? undefined, googleKey: Deno.env.get("GOOGLE_MAPS_KEY") ?? undefined },
   };
 
   try {
