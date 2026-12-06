@@ -10,7 +10,15 @@ vi.mock("../geo/geoStudy", async (orig) => ({
   runGeoStudy: (...a: unknown[]) => runGeoStudy(...a),
   sendCompetitorFeedback: (...a: unknown[]) => sendCompetitorFeedback(...a),
 }));
-vi.mock("./GeoStudyMap", () => ({ ADDRESS_COLORS: ["#2563eb", "#7c3aed", "#0d9488"], GeoStudyMap: () => <div data-testid="map" /> }));
+vi.mock("./GeoStudyMap", async (orig) => ({
+  ...(await orig<typeof import("./GeoStudyMap")>()),
+  // Mapa falso: um botão faz o papel do clique no mapa.
+  GeoStudyMap: ({ onPick }: { onPick?: (p: { lat: number; lng: number }) => void }) => (
+    <button type="button" data-testid="map" onClick={() => onPick?.({ lat: -20.81234, lng: -49.37654 })}>
+      mapa
+    </button>
+  ),
+}));
 
 import { GeoStudyPanel } from "./GeoStudyPanel";
 
@@ -46,6 +54,22 @@ beforeEach(() => {
 });
 
 describe("GeoStudyPanel", () => {
+  it("marca o ponto no mapa em vez de digitar e manda as coordenadas", async () => {
+    runGeoStudy.mockResolvedValue([result()]);
+    render(<GeoStudyPanel />);
+    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
+    await userEvent.click(screen.getByRole("button", { name: "Marcar o ponto 1 no mapa" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Clique no mapa onde fica o ponto 1");
+    await userEvent.click(screen.getByTestId("map"));
+    expect(screen.getByText(/No mapa · -20.8123, -49.3765/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Endereço 1")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
+    expect(runGeoStudy).toHaveBeenCalledWith({ city: "Rio Preto", radius: 500, addresses: [{ lat: -20.81234, lng: -49.37654 }] });
+    // Desmarcar volta para o campo de texto.
+    await userEvent.click(screen.getByRole("button", { name: "Desmarcar ponto 1" }));
+    expect(screen.getByLabelText("Endereço 1")).toBeInTheDocument();
+  });
+
   it("manda cidade, até 3 endereços preenchidos e o raio", async () => {
     runGeoStudy.mockResolvedValue([result()]);
     render(<GeoStudyPanel onClose={() => {}} />);
@@ -97,7 +121,8 @@ describe("GeoStudyPanel", () => {
     expect(within(other).queryByText("Melhor opção")).not.toBeInTheDocument();
     expect(within(other).getByText(/Nenhuma lavanderia/)).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: /AVENIDA BADY BASSITT/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/CNEFE, Censo 2022/)).toBeInTheDocument();
+    expect(within(list).getAllByText(/5.341 pessoas no raio/)).toHaveLength(2);
+    expect(screen.queryByText(/CNEFE, Censo 2022/)).not.toBeInTheDocument();
     expect(screen.getByText(/estimativa/i)).toBeInTheDocument();
   });
 

@@ -81,6 +81,21 @@ describe("runStudy", () => {
     expect(r.cells).toEqual([]);
   });
 
+  it("ponto marcado no mapa ganha o endereço mais próximo pelo Google", async () => {
+    const d = deps(
+      { overpass: overpassOk, "latlng=": () => ({ status: "OK", results: [{ formatted_address: "Av. Bady Bassitt, 4000 - Centro" }] }) },
+      { env: { googleKey: "k" } },
+    );
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
+    expect(r.location?.label).toBe("Ponto marcado · próximo a Av. Bady Bassitt, 4000 - Centro");
+  });
+
+  it("ponto marcado sem chave do Google fica com as coordenadas", async () => {
+    const d = deps({ overpass: overpassOk });
+    const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
+    expect(r.location?.label).toBe(`Ponto marcado no mapa (${CENTER.lat.toFixed(5)}, ${CENTER.lng.toFixed(5)})`);
+  });
+
   it("traz as células de domicílios para a mancha do mapa", async () => {
     const d = deps({ overpass: overpassOk }, { studyCells: async () => [[-49.38, -20.82, 40]] });
     const [r] = await runStudy({ addresses: [{ lat: CENTER.lat, lng: CENTER.lng }], radius: 500 }, d);
