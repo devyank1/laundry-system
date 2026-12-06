@@ -15,6 +15,7 @@ import { DiarioObra } from "./ui/DiarioObra";
 import {
   IconChart,
   IconClipboard,
+  IconMapPin,
   IconCube,
   IconDownload,
   IconEye,
@@ -74,8 +75,8 @@ export function App() {
   const roofVisible = useProjectStore((s) => s.roofVisible);
   const inauguracao = useProjectStore((s) => s.inauguracao);
   const toggleInauguracao = useProjectStore((s) => s.toggleInauguracao);
-  const [tab, setTab] = useState<"2d" | "3d" | "roi" | "insights" | "obra">("2d");
-  const wideTab = tab === "roi" || tab === "insights" || tab === "obra";
+  const [tab, setTab] = useState<"2d" | "3d" | "roi" | "insights" | "obra" | "ponto">("2d");
+  const wideTab = tab === "roi" || tab === "insights" || tab === "obra" || tab === "ponto";
   const [sheet, setSheet] = useState<PlanSheet>("layout");
   // Zoom da planta 2D (o desenho alarga e a área rola).
   const [planZoom, setPlanZoom] = useState(1);
@@ -83,7 +84,6 @@ export function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showCompany, setShowCompany] = useState(false);
   const [showMyData, setShowMyData] = useState(false);
-  const [showGeo, setShowGeo] = useState(false);
   const [showClients, setShowClients] = useState(false);
   const isEmpresa = profile?.role === "empresa";
   // Cargo e foto do cadastro pro menu do nome; recarrega ao fechar "Meus dados".
@@ -146,11 +146,6 @@ export function App() {
             </button>
           )}
           {(isEmpresa || isAdmin) && (
-            <button type="button" title="Compare até 3 endereços para abrir a lavanderia" onClick={() => setShowGeo(true)}>
-              Estudo de ponto
-            </button>
-          )}
-          {(isEmpresa || isAdmin) && (
             <button type="button" title="Seu telefone, cargo e foto" onClick={() => setShowMyData(true)}>
               Meus dados
             </button>
@@ -208,12 +203,6 @@ export function App() {
         </RequireRole>
       )}
 
-      {(isEmpresa || isAdmin) && showGeo && (
-        <RequireRole roles={["empresa", "admin"]}>
-          <GeoStudyPanel onClose={() => setShowGeo(false)} />
-        </RequireRole>
-      )}
-
       {(isEmpresa || isAdmin) && showMyData && (
         <RequireRole roles={["empresa", "admin"]}>
           <MyDataPanel onClose={() => setShowMyData(false)} />
@@ -264,6 +253,10 @@ export function App() {
             <button type="button" aria-pressed={tab === "obra"} onClick={() => setTab("obra")}>
               <IconClipboard />
               Diário de Obra
+            </button>
+            <button type="button" aria-pressed={tab === "ponto"} onClick={() => setTab("ponto")}>
+              <IconMapPin />
+              Estudo de ponto
             </button>
           </>
         )}
@@ -342,6 +335,11 @@ export function App() {
       {tab === "obra" && (
         <RequireRole roles={["admin", "empresa"]}>
           <DiarioObra />
+        </RequireRole>
+      )}
+      {tab === "ponto" && (
+        <RequireRole roles={["admin", "empresa"]}>
+          <GeoStudyPanel />
         </RequireRole>
       )}
 

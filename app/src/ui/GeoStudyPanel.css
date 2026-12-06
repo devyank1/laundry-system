@@ -1,44 +1,44 @@
 /* Estudo de ponto: usa a base do CardDialog e acrescenta o que é do estudo. */
-.app div[role="dialog"].card-dialog.geo-dialog {
+.app div:is([role="dialog"], [role="region"]).card-dialog.geo-dialog {
   width: min(1180px, calc(100vw - 32px));
 }
 
-.app div[role="dialog"].card-dialog .geo-form {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.app div[role="dialog"].card-dialog .geo-address-row {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-address-row {
   display: flex;
   align-items: flex-end;
   gap: 8px;
 }
 
-.app div[role="dialog"].card-dialog .geo-address-row .cd-field {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-address-row .cd-field {
   flex: 1;
 }
 
-.app div[role="dialog"].card-dialog .geo-remove {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-remove {
   width: 40px;
   height: 40px;
   padding: 0;
   justify-content: center;
 }
 
-.app div[role="dialog"].card-dialog .geo-radius {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-radius {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.app div[role="dialog"].card-dialog .geo-radius-label {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-radius-label {
   margin-right: 2px;
   font-size: 13px;
   color: var(--text-muted);
 }
 
-.app div[role="dialog"].card-dialog .geo-radius-option {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-radius-option {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -50,59 +50,59 @@
   cursor: pointer;
 }
 
-.app div[role="dialog"].card-dialog .geo-radius-option input {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-radius-option input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.app div[role="dialog"].card-dialog .geo-radius-option:has(input:checked) {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-radius-option:has(input:checked) {
   border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary);
   font-weight: 600;
 }
 
-.app div[role="dialog"].card-dialog .geo-radius-option:has(input:focus-visible) {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-radius-option:has(input:focus-visible) {
   box-shadow: var(--focus-ring);
 }
 
 /* Resultados lado a lado (um por endereço). */
-.app div[role="dialog"].card-dialog .geo-results {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-results {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 14px;
   align-items: start;
 }
 
-.app div[role="dialog"].card-dialog .geo-result {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-result {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.app div[role="dialog"].card-dialog .geo-best {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-best {
   border-color: var(--primary);
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-.app div[role="dialog"].card-dialog .geo-best-badge {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-best-badge {
   align-self: flex-start;
 }
 
-.app div[role="dialog"].card-dialog .geo-result-head {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-result-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
 }
 
-.app div[role="dialog"].card-dialog .geo-result-head .cd-title {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-result-head .cd-title {
   font-size: 14px;
   line-height: 1.35;
 }
 
-.app div[role="dialog"].card-dialog .geo-score {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-score {
   display: flex;
   align-items: baseline;
   gap: 2px;
@@ -111,33 +111,33 @@
   flex-shrink: 0;
 }
 
-.app div[role="dialog"].card-dialog .geo-score strong {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-score strong {
   font-size: 28px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.app div[role="dialog"].card-dialog .geo-score span {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-score span {
   font-size: 12px;
   opacity: 0.75;
 }
 
-.app div[role="dialog"].card-dialog .geo-score-good {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-score-good {
   background: color-mix(in srgb, #16a34a 14%, transparent);
   color: #15803d;
 }
 
-.app div[role="dialog"].card-dialog .geo-score-mid {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-score-mid {
   background: color-mix(in srgb, #f59e0b 16%, transparent);
   color: #b45309;
 }
 
-.app div[role="dialog"].card-dialog .geo-score-low {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-score-low {
   background: color-mix(in srgb, #dc2626 12%, transparent);
   color: #b91c1c;
 }
 
-.app div[role="dialog"].card-dialog ul.geo-warnings {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-warnings {
   margin: 0;
   padding: 10px 12px 10px 28px;
   border-radius: 12px;
@@ -146,13 +146,13 @@
   color: var(--text);
 }
 
-.app div[role="dialog"].card-dialog ul.geo-warnings li {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-warnings li {
   list-style: disc;
   padding: 0;
   border: 0;
 }
 
-.app div[role="dialog"].card-dialog ul.geo-parts {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-parts {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -160,13 +160,13 @@
   padding: 0;
 }
 
-.app div[role="dialog"].card-dialog ul.geo-parts > li {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-parts > li {
   display: block;
   padding: 0;
   border: 0;
 }
 
-.app div[role="dialog"].card-dialog .geo-part-head {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-part-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -174,12 +174,12 @@
   font-weight: 600;
 }
 
-.app div[role="dialog"].card-dialog .geo-part-score {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-part-score {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 
-.app div[role="dialog"].card-dialog .geo-bar {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-bar {
   height: 6px;
   margin: 6px 0;
   border-radius: 999px;
@@ -187,37 +187,37 @@
   overflow: hidden;
 }
 
-.app div[role="dialog"].card-dialog .geo-bar span {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-bar span {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--primary);
 }
 
-.app div[role="dialog"].card-dialog ul.geo-reasons {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-reasons {
   margin: 0;
   padding: 0 0 0 16px;
   font-size: 12.5px;
   color: var(--text-muted);
 }
 
-.app div[role="dialog"].card-dialog ul.geo-reasons li {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-reasons li {
   list-style: disc;
   padding: 1px 0;
   border: 0;
 }
 
-.app div[role="dialog"].card-dialog .geo-competitors h4 {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitors h4 {
   margin: 0 0 6px;
   font-size: 13px;
 }
 
-.app div[role="dialog"].card-dialog .geo-competitors ul {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitors ul {
   margin: 0;
   padding: 0;
 }
 
-.app div[role="dialog"].card-dialog .geo-competitors li {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitors li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -226,29 +226,29 @@
   border-top: 1px solid var(--border);
 }
 
-.app div[role="dialog"].card-dialog .geo-competitor-main {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitor-main {
   display: flex;
   flex-direction: column;
   flex: 1 1 140px;
   min-width: 0;
 }
 
-.app div[role="dialog"].card-dialog .geo-competitor-name {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitor-name {
   font-size: 13px;
   font-weight: 600;
 }
 
-.app div[role="dialog"].card-dialog .geo-class-direto {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-class-direto {
   background: color-mix(in srgb, #dc2626 14%, transparent);
   color: #b91c1c;
 }
 
-.app div[role="dialog"].card-dialog .geo-class-indireto {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-class-indireto {
   background: color-mix(in srgb, #f59e0b 16%, transparent);
   color: #b45309;
 }
 
-.app div[role="dialog"].card-dialog select.geo-correct {
+.app div:is([role="dialog"], [role="region"]).card-dialog select.geo-correct {
   height: 30px;
   padding: 0 8px;
   border-radius: 999px;
@@ -258,17 +258,17 @@
   font-size: 12px;
 }
 
-.app div[role="dialog"].card-dialog .geo-fixed {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-fixed {
   font-size: 12px;
 }
 
-.app div[role="dialog"].card-dialog .geo-map {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-map {
   height: 380px;
   border-radius: 14px;
   overflow: hidden;
 }
 
-.app div[role="dialog"].card-dialog ul.geo-legend {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
@@ -278,7 +278,7 @@
   color: var(--text-muted);
 }
 
-.app div[role="dialog"].card-dialog ul.geo-legend li {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-legend li {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -295,38 +295,58 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 
-.app div[role="dialog"].card-dialog .geo-footer {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-footer {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 @media (max-width: 600px) {
-  .app div[role="dialog"].card-dialog .geo-map {
+  .app div:is([role="dialog"], [role="region"]).card-dialog .geo-map {
     height: 280px;
   }
 }
 
 /* As listas do estudo são texto corrido: sem a "caixinha" das listas do diálogo. */
-.app div[role="dialog"].card-dialog ul.geo-parts > li,
-.app div[role="dialog"].card-dialog ul.geo-reasons li,
-.app div[role="dialog"].card-dialog ul.geo-warnings li,
-.app div[role="dialog"].card-dialog .geo-competitors li,
-.app div[role="dialog"].card-dialog ul.geo-legend li {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-parts > li,
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-reasons li,
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-warnings li,
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitors li,
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-legend li {
   background: transparent;
   border-radius: 0;
 }
 
-.app div[role="dialog"].card-dialog ul.geo-reasons,
-.app div[role="dialog"].card-dialog ul.geo-warnings {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-reasons,
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-warnings {
   display: block;
 }
 
-.app div[role="dialog"].card-dialog ul.geo-reasons li,
-.app div[role="dialog"].card-dialog ul.geo-warnings li {
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-reasons li,
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-warnings li {
   display: list-item;
 }
 
-.app div[role="dialog"].card-dialog .geo-competitors li {
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-competitors li {
   padding: 8px 0;
+}
+
+/* Como aba (não é pop-up): ocupa a área de trabalho, com o mesmo cartão. */
+.app div[role="region"].card-dialog.geo-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 600px) {
+  .app div[role="region"].card-dialog.geo-tab {
+    padding: 16px;
+  }
 }

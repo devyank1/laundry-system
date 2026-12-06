@@ -167,3 +167,12 @@ describe("GeoStudyPanel: primeira busca numa cidade", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 });
+
+describe("GeoStudyPanel como aba", () => {
+  it("fica na página, sem botão de fechar", () => {
+    render(<GeoStudyPanel />);
+    expect(screen.getByRole("region", { name: "Estudo de ponto" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fechar" })).not.toBeInTheDocument();
+  });
+});
