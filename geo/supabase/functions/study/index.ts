@@ -87,6 +87,11 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return data;
     },
+    async studyCells(lat, lng, radius) {
+      const { data, error } = await db.rpc("study_cells", { p_lat: lat, p_lng: lng, p_radius_m: radius });
+      if (error) throw error;
+      return data;
+    },
     async municipality(code) {
       const { data } = await db
         .from("municipalities")

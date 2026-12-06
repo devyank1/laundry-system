@@ -46,6 +46,8 @@ export interface AddressResult {
   movement: { roadClass: string; roadName: string | null; magnets: number; congestion: number | null } | null;
   students: { superior: number; schools: number } | null;
   points: { kind: "ensino" | "superior"; name: string | null; lat: number; lng: number }[];
+  /** [lng, lat, domicílios] em volta, para a mancha de moradias (versões antigas não mandam) */
+  cells?: [number, number, number][];
   warnings: string[];
   sources: StudySource[];
 }

@@ -12,7 +12,7 @@ import {
   type Competitor,
   type Verdict,
 } from "../geo/geoStudy";
-import { GeoStudyMap } from "./GeoStudyMap";
+import { ADDRESS_COLORS, GeoStudyMap, type MapLayers } from "./GeoStudyMap";
 import "./CardDialog.css";
 import "./GeoStudyPanel.css";
 
@@ -24,8 +24,15 @@ const PREPARE_MAX_TRIES = 18;
 const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`);
 const fmtDate = (d: string | null) => (d ? new Date(d + (d.length === 10 ? "T12:00:00" : "")).toLocaleDateString("pt-BR") : null);
 
-// Estudo de ponto: compara até 3 endereços que o cliente tem em mente.
-// Sem onClose: é a aba "Estudo de ponto" (fica na página, sem botão de fechar).
+const LAYER_LABEL: Record<keyof MapLayers, string> = {
+  raios: "Raios",
+  concorrentes: "Concorrentes",
+  moradias: "Mancha de moradias",
+  pontos: "Escolas e faculdades",
+};
+
+// Estudo de ponto: o mapa é a tela principal; à direita, o formulário e os
+// endereços comparados (até 3). Clicar num endereço abre o detalhe e centra o mapa.
 export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   const [city, setCity] = useState("");
   const [addresses, setAddresses] = useState<string[]>([""]);
@@ -36,6 +43,8 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   const [studiedRadius, setStudiedRadius] = useState<500 | 1000>(500);
   const [corrected, setCorrected] = useState<Record<string, Verdict>>({});
   const [preparing, setPreparing] = useState<string | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [layers, setLayers] = useState<MapLayers>({ raios: true, concorrentes: true, moradias: true, pontos: false });
   const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (retry.current) clearTimeout(retry.current);
@@ -50,6 +59,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
     }
     if (retry.current) clearTimeout(retry.current);
     setResults(null);
+    setSelected(null);
     await attempt({ city: city.trim(), radius, addresses: filled.map((text) => ({ text })) }, 1);
   }
 
@@ -76,6 +86,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
         setResults(r);
         setStudiedRadius(req.radius);
         setCorrected({});
+        setSelected(bestIndex(r) ?? 0);
       }
     } catch (err) {
       setPreparing(null);
@@ -101,134 +112,195 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
 
   const best = results ? bestIndex(results) : null;
   const sources = results ? uniqueSources(results) : [];
+  const current = results && selected !== null ? results[selected] : null;
 
   return (
     <div
       role={onClose ? "dialog" : "region"}
       aria-label="Estudo de ponto"
-      className={onClose ? "card-dialog geo-dialog" : "card-dialog geo-dialog geo-tab"}
+      className={onClose ? "card-dialog geo-dialog geo-workspace" : "card-dialog geo-dialog geo-tab geo-workspace"}
     >
-      {onClose && (
-        <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar">
-          ✕
-        </button>
-      )}
-      <header className="cd-head">
-        <h2>Estudo de ponto</h2>
-        <p>Compare até 3 endereços: concorrentes por perto, moradias em volta, movimento da rua e estudantes.</p>
-      </header>
-
-      <form className="cd-card geo-form" onSubmit={(e) => void submit(e)} noValidate>
-        <label className="cd-field">
-          <span>Cidade</span>
-          <input type="text" value={city} placeholder="Ex.: São José do Rio Preto - SP" onChange={(e) => setCity(e.target.value)} />
-        </label>
-        {addresses.map((value, i) => (
-          <div key={i} className="geo-address-row">
-            <label className="cd-field">
-              <span>Endereço {i + 1}</span>
-              <input
-                type="text"
-                value={value}
-                placeholder="Rua e número. Ex.: Av. Bady Bassitt, 4000"
-                onChange={(e) => setAddresses(addresses.map((a, j) => (j === i ? e.target.value : a)))}
-              />
+      <div className="geo-map-pane">
+        <GeoStudyMap results={results ?? []} radius={studiedRadius} selected={selected} onSelect={setSelected} layers={layers} />
+        <div className="geo-layers" role="group" aria-label="Camadas do mapa">
+          <span className="geo-layers-title">Camadas</span>
+          {(Object.keys(LAYER_LABEL) as (keyof MapLayers)[]).map((k) => (
+            <label key={k}>
+              <input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} />
+              {LAYER_LABEL[k]}
             </label>
-            {addresses.length > 1 && (
-              <button
-                type="button"
-                className="cd-btn-ghost geo-remove"
-                aria-label={`Remover endereço ${i + 1}`}
-                onClick={() => setAddresses(addresses.filter((_, j) => j !== i))}
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        ))}
-        <div className="cd-toolbar">
-          <button
-            type="button"
-            className="cd-btn-ghost"
-            disabled={addresses.length >= MAX_ADDRESSES}
-            onClick={() => setAddresses([...addresses, ""])}
-          >
-            Adicionar endereço
+          ))}
+        </div>
+        <ul className="geo-map-legend" aria-label="Legenda">
+          <li>
+            <span className="geo-dot" style={{ background: "#dc2626" }} /> Concorrente direto
+          </li>
+          <li>
+            <span className="geo-dot" style={{ background: "#f59e0b" }} /> Tradicional
+          </li>
+          <li>
+            <span className="geo-dot" style={{ background: "#94a3b8" }} /> Não confirmado
+          </li>
+          <li>
+            <span className="geo-heat" /> Mais moradias
+          </li>
+          {layers.pontos && (
+            <>
+              <li>
+                <span className="geo-dot" style={{ background: "#16a34a" }} /> Escola
+              </li>
+              <li>
+                <span className="geo-dot" style={{ background: "#4f46e5" }} /> Faculdade
+              </li>
+            </>
+          )}
+        </ul>
+      </div>
+
+      <aside className="geo-side">
+        {onClose && (
+          <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar">
+            ✕
           </button>
-          <div className="geo-radius" role="radiogroup" aria-label="Raio">
-            <span className="geo-radius-label">Raio</span>
-            {([500, 1000] as const).map((r) => (
-              <label key={r} className="geo-radius-option">
-                <input type="radio" name="geo-radius" checked={radius === r} onChange={() => setRadius(r)} />
-                {r === 500 ? "500 m (a pé)" : "1 km"}
+        )}
+        <header className="cd-head">
+          <h2>Estudo de ponto</h2>
+          <p>Compare até 3 endereços: concorrentes, moradias em volta, movimento da rua e estudantes.</p>
+        </header>
+
+        <form className="cd-card geo-form" onSubmit={(e) => void submit(e)} noValidate>
+          <label className="cd-field">
+            <span>Cidade</span>
+            <input type="text" value={city} placeholder="Ex.: São José do Rio Preto - SP" onChange={(e) => setCity(e.target.value)} />
+          </label>
+          {addresses.map((value, i) => (
+            <div key={i} className="geo-address-row">
+              <span className="geo-pin" style={{ background: ADDRESS_COLORS[i] }} aria-hidden="true">
+                {i + 1}
+              </span>
+              <label className="cd-field">
+                <span>Endereço {i + 1}</span>
+                <input
+                  type="text"
+                  value={value}
+                  placeholder="Rua e número. Ex.: Av. Bady Bassitt, 4000"
+                  onChange={(e) => setAddresses(addresses.map((a, j) => (j === i ? e.target.value : a)))}
+                />
               </label>
-            ))}
+              {addresses.length > 1 && (
+                <button
+                  type="button"
+                  className="cd-btn-ghost geo-remove"
+                  aria-label={`Remover endereço ${i + 1}`}
+                  onClick={() => setAddresses(addresses.filter((_, j) => j !== i))}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ))}
+          <div className="geo-form-row">
+            <button
+              type="button"
+              className="cd-btn-ghost"
+              disabled={addresses.length >= MAX_ADDRESSES}
+              onClick={() => setAddresses([...addresses, ""])}
+            >
+              Adicionar endereço
+            </button>
+            <div className="geo-radius" role="radiogroup" aria-label="Raio">
+              {([500, 1000] as const).map((r) => (
+                <label key={r} className="geo-radius-option">
+                  <input type="radio" name="geo-radius" checked={radius === r} onChange={() => setRadius(r)} />
+                  {r === 500 ? "500 m (a pé)" : "1 km"}
+                </label>
+              ))}
+            </div>
           </div>
-          <button type="submit" className="cd-btn cd-toolbar-end" disabled={busy}>
+          <button type="submit" className="cd-btn geo-submit" disabled={busy}>
             {busy ? "Montando o estudo…" : "Fazer estudo"}
           </button>
-        </div>
-        {preparing ? (
-          <p className="cd-notice" role="status">
-            {preparing}
-          </p>
-        ) : (
-          busy && <p className="cd-hint">Leva até 1 minuto: consultamos o IBGE, o mapa e as lavanderias da região.</p>
-        )}
-        {error && (
-          <p role="alert" className="cd-error">
-            {error}
-          </p>
-        )}
-      </form>
+          {preparing ? (
+            <p className="cd-notice" role="status">
+              {preparing}
+            </p>
+          ) : (
+            busy && <p className="cd-hint">Leva até 1 minuto: consultamos o IBGE, o mapa e as lavanderias da região.</p>
+          )}
+          {error && (
+            <p role="alert" className="cd-error">
+              {error}
+            </p>
+          )}
+        </form>
 
-      {results && (
-        <>
-          <div className="geo-results">
-            {results.map((r, i) => (
+        {results && (
+          <>
+            <ol className="geo-list" aria-label="Endereços comparados">
+              {results.map((r, i) => {
+                const title = r.location?.label ?? r.input;
+                return (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      className={`geo-list-item${selected === i ? " geo-list-active" : ""}`}
+                      aria-pressed={selected === i}
+                      onClick={() => setSelected(i)}
+                    >
+                      <span className="geo-pin" style={{ background: ADDRESS_COLORS[i] }} aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <span className="geo-list-text">
+                        <span className="geo-list-title">{title}</span>
+                        {i === best && <span className="cd-badge cd-badge-primary">Melhor opção</span>}
+                      </span>
+                      {r.score ? (
+                        <span className={`geo-list-score geo-score-${scoreBand(r.score.total)}`}>{r.score.total}</span>
+                      ) : (
+                        <span className="geo-list-score geo-score-none">—</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {current && (
               <ResultCard
-                key={i}
-                result={r}
-                isBest={i === best}
+                result={current}
+                isBest={selected === best}
                 corrected={corrected}
                 onCorrect={(c, v) => void correct(c, v)}
               />
-            ))}
-          </div>
-
-          {results.some((r) => r.location) && (
-            <section className="cd-card" aria-label="Mapa">
-              <h3 className="cd-title">Mapa</h3>
-              <GeoStudyMap results={results} radius={studiedRadius} />
-            </section>
-          )}
-
-          <footer className="geo-footer">
-            <p className="cd-hint">
-              A nota é uma estimativa para comparar endereços, não uma garantia de resultado. Movimento da rua é estimado pelo tipo de
-              via e pelos comércios em volta; não é contagem de pessoas ou carros.
-            </p>
-            {sources.length > 0 && (
-              <p className="cd-hint">
-                Fontes:{" "}
-                {sources.map((s, i) => (
-                  <span key={s.id}>
-                    {i > 0 && "; "}
-                    {s.name} ({s.publisher}
-                    {fmtDate(s.ref_date) ? `, referência ${fmtDate(s.ref_date)}` : ""})
-                  </span>
-                ))}
-                .
-              </p>
             )}
-            <div className="cd-actions">
-              <button type="button" className="cd-btn-ghost" onClick={() => void downloadPdf()}>
-                Baixar PDF
-              </button>
-            </div>
-          </footer>
-        </>
-      )}
+
+            <footer className="geo-footer">
+              <div className="cd-actions">
+                <button type="button" className="cd-btn-ghost" onClick={() => void downloadPdf()}>
+                  Baixar PDF
+                </button>
+              </div>
+              <p className="cd-hint">
+                A nota é uma estimativa para comparar endereços, não uma garantia de resultado. Movimento da rua é estimado pelo tipo
+                de via e pelos comércios em volta; não é contagem de pessoas ou carros.
+              </p>
+              {sources.length > 0 && (
+                <p className="cd-hint">
+                  Fontes:{" "}
+                  {sources.map((s, i) => (
+                    <span key={s.id}>
+                      {i > 0 && "; "}
+                      {s.name} ({s.publisher}
+                      {fmtDate(s.ref_date) ? `, referência ${fmtDate(s.ref_date)}` : ""})
+                    </span>
+                  ))}
+                  .
+                </p>
+              )}
+            </footer>
+          </>
+        )}
+      </aside>
     </div>
   );
 }

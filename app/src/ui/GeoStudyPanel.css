@@ -331,22 +331,285 @@
   padding: 8px 0;
 }
 
-/* Como aba (não é pop-up): ocupa a área de trabalho, com o mesmo cartão. */
-.app div[role="region"].card-dialog.geo-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+/* Tela de trabalho: mapa grande à esquerda, painel à direita. */
+.app div:is([role="dialog"], [role="region"]).card-dialog.geo-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 0;
   width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 28px;
+  max-width: none;
+  height: calc(100vh - 150px);
+  min-height: 560px;
+  padding: 0;
+  overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--border);
 }
 
-@media (max-width: 600px) {
-  .app div[role="region"].card-dialog.geo-tab {
+.app div[role="dialog"].card-dialog.geo-workspace {
+  width: min(1400px, calc(100vw - 32px));
+  height: min(860px, calc(100vh - 48px));
+}
+
+.geo-map-pane {
+  position: relative;
+  min-height: 0;
+  background: var(--surface-2, #e5e7eb);
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-map-pane .geo-map {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border-radius: 0;
+}
+
+.geo-map-failed {
+  padding: 24px;
+}
+
+.geo-layers,
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-map-legend {
+  position: absolute;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.geo-layers {
+  top: 12px;
+  flex-direction: column;
+}
+
+.geo-layers-title {
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.geo-layers label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-map-legend {
+  bottom: 12px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 80px);
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog ul.geo-map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.geo-heat {
+  display: inline-block;
+  width: 28px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fde68a, #fb923c, #9a3412);
+}
+
+.geo-map-pin {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  font: 700 13px/1 system-ui, sans-serif;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.geo-map-pin-active {
+  width: 38px;
+  height: 38px;
+  font-size: 15px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 30%, transparent), 0 3px 12px rgba(0, 0, 0, 0.4);
+  z-index: 3;
+}
+
+/* Painel lateral: rola sozinho, o mapa fica parado. */
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 20px;
+  border-left: 1px solid var(--border);
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-side .cd-head h2 {
+  font-size: 20px;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-radius-option {
+  height: 34px;
+  padding: 0 12px;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-submit {
+  width: 100%;
+  justify-content: center;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-address-row {
+  align-items: flex-end;
+}
+
+.geo-pin {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-address-row > .geo-pin {
+  margin-bottom: 8px;
+}
+
+/* Lista dos endereços comparados. */
+.app div:is([role="dialog"], [role="region"]).card-dialog ol.geo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog ol.geo-list > li {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-list-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-list-item:hover {
+  border-color: var(--border-strong);
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-list-active {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.geo-list-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.geo-list-title {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.geo-list-score {
+  flex-shrink: 0;
+  min-width: 42px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.geo-list-score.geo-score-good {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
+}
+
+.geo-list-score.geo-score-mid {
+  background: color-mix(in srgb, #f59e0b 16%, transparent);
+  color: #b45309;
+}
+
+.geo-list-score.geo-score-low {
+  background: color-mix(in srgb, #dc2626 12%, transparent);
+  color: #b91c1c;
+}
+
+.geo-list-score.geo-score-none {
+  color: var(--text-muted);
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-side .geo-best {
+  box-shadow: none;
+}
+
+/* Celular: mapa em cima, painel embaixo, a página rola. */
+@media (max-width: 900px) {
+  .app div:is([role="dialog"], [role="region"]).card-dialog.geo-workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55vh auto;
+    height: auto;
+    overflow: visible;
+  }
+
+  .app div:is([role="dialog"], [role="region"]).card-dialog .geo-side {
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid var(--border);
     padding: 16px;
   }
 }
