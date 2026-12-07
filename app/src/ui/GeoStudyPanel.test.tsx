@@ -5,16 +5,18 @@ import type { AddressResult } from "../geo/geoStudy";
 
 const runGeoStudy = vi.fn();
 const sendCompetitorFeedback = vi.fn();
+const goToPlace = vi.fn();
 vi.mock("../geo/geoStudy", async (orig) => ({
   ...(await orig<typeof import("../geo/geoStudy")>()),
   runGeoStudy: (...a: unknown[]) => runGeoStudy(...a),
   sendCompetitorFeedback: (...a: unknown[]) => sendCompetitorFeedback(...a),
+  goToPlace: (...a: unknown[]) => goToPlace(...a),
 }));
 vi.mock("./GeoStudyMap", async (orig) => ({
   ...(await orig<typeof import("./GeoStudyMap")>()),
   // Mapa falso: um botão faz o papel do clique no mapa.
-  GeoStudyMap: ({ onPick }: { onPick?: (p: { lat: number; lng: number }) => void }) => (
-    <button type="button" data-testid="map" onClick={() => onPick?.({ lat: -20.81234, lng: -49.37654 })}>
+  GeoStudyMap: ({ onPick, focus }: { onPick?: (p: { lat: number; lng: number }) => void; focus?: { lat: number; lng: number } | null }) => (
+    <button type="button" data-testid="map" data-focus={focus ? `${focus.lat},${focus.lng}` : ""} onClick={() => onPick?.({ lat: -20.81234, lng: -49.37654 })}>
       mapa
     </button>
   ),
@@ -51,29 +53,29 @@ function result(over: Partial<AddressResult> = {}): AddressResult {
 beforeEach(() => {
   runGeoStudy.mockReset();
   sendCompetitorFeedback.mockReset().mockResolvedValue(undefined);
+  goToPlace.mockReset();
 });
 
 describe("GeoStudyPanel", () => {
   it("marca o ponto no mapa em vez de digitar e manda as coordenadas", async () => {
     runGeoStudy.mockResolvedValue([result()]);
     render(<GeoStudyPanel />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
     await userEvent.click(screen.getByRole("button", { name: "Marcar o ponto 1 no mapa" }));
     expect(screen.getByRole("status")).toHaveTextContent("Clique no mapa onde fica o ponto 1");
     await userEvent.click(screen.getByTestId("map"));
     expect(screen.getByText(/No mapa · -20.8123, -49.3765/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Endereço 1")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
-    expect(runGeoStudy).toHaveBeenCalledWith({ city: "Rio Preto", radius: 500, addresses: [{ lat: -20.81234, lng: -49.37654 }] });
+    expect(runGeoStudy).toHaveBeenCalledWith({ radius: 500, addresses: [{ lat: -20.81234, lng: -49.37654 }] });
     // Desmarcar volta para o campo de texto.
     await userEvent.click(screen.getByRole("button", { name: "Desmarcar ponto 1" }));
     expect(screen.getByLabelText("Endereço 1")).toBeInTheDocument();
   });
 
-  it("manda cidade, até 3 endereços preenchidos e o raio", async () => {
+  it("não pede cidade: manda até 3 endereços preenchidos e o raio", async () => {
     runGeoStudy.mockResolvedValue([result()]);
     render(<GeoStudyPanel onClose={() => {}} />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "São José do Rio Preto - SP");
+    expect(screen.queryByLabelText("Cidade")).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Endereço 1"), "Av. Bady Bassitt, 4000");
     await userEvent.click(screen.getByRole("button", { name: "Adicionar endereço" }));
     await userEvent.click(screen.getByRole("button", { name: "Adicionar endereço" }));
@@ -82,17 +84,33 @@ describe("GeoStudyPanel", () => {
     await userEvent.click(screen.getByLabelText(/1 km/));
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
     expect(runGeoStudy).toHaveBeenCalledWith({
-      city: "São José do Rio Preto - SP",
       radius: 1000,
       addresses: [{ text: "Av. Bady Bassitt, 4000" }, { text: "Rua X, 10" }],
     });
   });
 
-  it("não envia sem cidade ou sem endereço", async () => {
+  it("não envia sem nenhum ponto", async () => {
     render(<GeoStudyPanel onClose={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
-    expect(await screen.findByText(/Informe a cidade e pelo menos um endereço/)).toBeInTheDocument();
+    expect(await screen.findByText(/Marque pelo menos um ponto no mapa ou digite um endereço/)).toBeInTheDocument();
     expect(runGeoStudy).not.toHaveBeenCalled();
+  });
+
+  it("Ir para…: leva o mapa até o lugar buscado", async () => {
+    goToPlace.mockResolvedValue({ lat: -20.81, lng: -49.38, label: "São José do Rio Preto - SP", bounds: null });
+    render(<GeoStudyPanel />);
+    await userEvent.type(screen.getByLabelText("Ir para no mapa"), "Rio Preto");
+    await userEvent.click(screen.getByRole("button", { name: "Ir" }));
+    expect(goToPlace).toHaveBeenCalledWith("Rio Preto");
+    expect(await screen.findByTestId("map")).toHaveAttribute("data-focus", "-20.81,-49.38");
+  });
+
+  it("Ir para…: lugar não encontrado mostra o aviso", async () => {
+    goToPlace.mockRejectedValue(new Error("Lugar não encontrado."));
+    render(<GeoStudyPanel />);
+    await userEvent.type(screen.getByLabelText("Ir para no mapa"), "xyzxyz");
+    await userEvent.click(screen.getByRole("button", { name: "Ir" }));
+    expect(await screen.findByText("Lugar não encontrado.")).toBeInTheDocument();
   });
 
   it("mostra nota, partes explicadas, concorrentes, melhor opção e fontes", async () => {
@@ -101,7 +119,6 @@ describe("GeoStudyPanel", () => {
       result({ input: "Rua Calma, 300", location: { lat: -20.8, lng: -49.3, label: "RUA CALMA, 280" }, score: { total: 42, missing: [], parts: [] }, competitors: [] }),
     ]);
     render(<GeoStudyPanel onClose={() => {}} />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
     await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
 
@@ -136,7 +153,6 @@ describe("GeoStudyPanel", () => {
       }),
     ]);
     render(<GeoStudyPanel onClose={() => {}} />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
     await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
     const card = await screen.findByRole("article", { name: /AVENIDA BADY BASSITT/ });
@@ -152,7 +168,6 @@ describe("GeoStudyPanel", () => {
       result({ input: "Rua Inexistente", status: "endereco_nao_encontrado", score: null, location: null, competitors: [], warnings: ["Endereço não encontrado. Confira rua, número e cidade."] }),
     ]);
     render(<GeoStudyPanel onClose={() => {}} />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
     await userEvent.type(screen.getByLabelText("Endereço 1"), "Rua Inexistente");
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
     const card = await screen.findByRole("article", { name: /Rua Inexistente/ });
@@ -163,7 +178,6 @@ describe("GeoStudyPanel", () => {
   it("erro do servidor aparece com a mensagem amigável", async () => {
     runGeoStudy.mockRejectedValue(new Error("Limite de 30 estudos por dia atingido."));
     render(<GeoStudyPanel onClose={() => {}} />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
     await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Limite de 30 estudos");
@@ -172,7 +186,6 @@ describe("GeoStudyPanel", () => {
   it("vendedor corrige um concorrente", async () => {
     runGeoStudy.mockResolvedValue([result()]);
     render(<GeoStudyPanel onClose={() => {}} />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "Rio Preto");
     await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
     await userEvent.selectOptions(await screen.findByLabelText("Corrigir LAVANDERIA IN CASA"), "nao_existe");
@@ -192,7 +205,6 @@ describe("GeoStudyPanel: primeira busca numa cidade", () => {
       runGeoStudy.mockResolvedValueOnce([preparing()]).mockResolvedValueOnce([preparing()]).mockResolvedValueOnce([result()]);
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<GeoStudyPanel onClose={() => {}} />);
-      await user.type(screen.getByLabelText("Cidade"), "Mirassol - SP");
       await user.type(screen.getByLabelText("Endereço 1"), "Rua A, 1");
       await user.click(screen.getByRole("button", { name: "Fazer estudo" }));
       expect(await screen.findByRole("status")).toHaveTextContent("Preparando os dados de Mirassol/SP");
@@ -212,7 +224,6 @@ describe("GeoStudyPanel: primeira busca numa cidade", () => {
       result({ status: "cidade_nao_encontrada", score: null, location: null, competitors: [], warnings: ['Cidade "Atlantida" não encontrada. Escreva o nome completo e o estado.'] }),
     ]);
     render(<GeoStudyPanel onClose={() => {}} />);
-    await userEvent.type(screen.getByLabelText("Cidade"), "Atlantida");
     await userEvent.type(screen.getByLabelText("Endereço 1"), "a");
     await userEvent.click(screen.getByRole("button", { name: "Fazer estudo" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("não encontrada");

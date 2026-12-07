@@ -57,7 +57,20 @@ export interface AddressResult {
 export interface StudyRequest {
   addresses: ({ text: string } | { lat: number; lng: number })[];
   radius: 500 | 1000;
-  city: string;
+}
+
+/** Lugar achado pela caixa "Ir para…" do mapa. */
+export interface MapPlace {
+  lat: number;
+  lng: number;
+  label: string;
+  /** [[oeste, sul], [leste, norte]] */
+  bounds: [[number, number], [number, number]] | null;
+}
+
+export async function goToPlace(q: string): Promise<MapPlace> {
+  const { place } = await invokeEdgeFunction<{ place: MapPlace }>("geo-study", { action: "goto", q });
+  return place;
 }
 
 export async function runGeoStudy(req: StudyRequest): Promise<AddressResult[]> {

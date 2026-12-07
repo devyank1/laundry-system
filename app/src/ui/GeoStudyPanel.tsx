@@ -4,12 +4,14 @@ import {
   VERDICT_CLASS,
   bestIndex,
   cityProblem,
+  goToPlace,
   isPreparing,
   runGeoStudy,
   scoreBand,
   sendCompetitorFeedback,
   type AddressResult,
   type Competitor,
+  type MapPlace,
   type Verdict,
 } from "../geo/geoStudy";
 import { ADDRESS_COLORS, GeoStudyMap, fmtPeople, type LatLng, type MapLayers } from "./GeoStudyMap";
@@ -37,7 +39,10 @@ type AddressInput = { text: string; point: LatLng | null };
 // Estudo de ponto: o mapa é a tela principal; à direita, o formulário e os
 // endereços comparados (até 3). Cada endereço pode ser digitado ou marcado no mapa.
 export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
-  const [city, setCity] = useState("");
+  const [goto, setGoto] = useState("");
+  const [gotoBusy, setGotoBusy] = useState(false);
+  const [gotoError, setGotoError] = useState<string | null>(null);
+  const [focus, setFocus] = useState<(MapPlace & { n: number }) | null>(null);
   const [addresses, setAddresses] = useState<AddressInput[]>([{ text: "", point: null }]);
   const [picking, setPicking] = useState<number | null>(null);
   const [radius, setRadius] = useState<500 | 1000>(500);
@@ -68,8 +73,8 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const filled = addresses.filter((a) => a.point || a.text.trim());
-    if (!city.trim() || filled.length === 0) {
-      setError("Informe a cidade e pelo menos um endereço (digitado ou marcado no mapa).");
+    if (filled.length === 0) {
+      setError("Marque pelo menos um ponto no mapa ou digite um endereço.");
       return;
     }
     if (retry.current) clearTimeout(retry.current);
@@ -77,7 +82,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
     setResults(null);
     setSelected(null);
     await attempt(
-      { city: city.trim(), radius, addresses: filled.map((a) => (a.point ? { lat: a.point.lat, lng: a.point.lng } : { text: a.text.trim() })) },
+      { radius, addresses: filled.map((a) => (a.point ? { lat: a.point.lat, lng: a.point.lng } : { text: a.text.trim() })) },
       1,
     );
   }
@@ -114,6 +119,20 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
     setBusy(false);
   }
 
+  async function goTo(e: FormEvent) {
+    e.preventDefault();
+    if (goto.trim().length < 3) return;
+    setGotoBusy(true);
+    setGotoError(null);
+    try {
+      const place = await goToPlace(goto.trim());
+      setFocus({ ...place, n: Date.now() });
+    } catch (err) {
+      setGotoError(err instanceof Error ? err.message : "Lugar não encontrado.");
+    }
+    setGotoBusy(false);
+  }
+
   async function correct(c: Competitor, verdict: Verdict) {
     try {
       await sendCompetitorFeedback(c.key, verdict);
@@ -126,7 +145,8 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   async function downloadPdf() {
     if (!results) return;
     const { exportStudyPdf } = await import("../geo/studyPdf");
-    exportStudyPdf(results, { city: city.trim(), radius: studiedRadius, corrected });
+    const cities = [...new Set(results.flatMap((r) => (r.city ? [`${r.city.name}/${r.city.uf}`] : [])))];
+    exportStudyPdf(results, { city: cities.join(" e ") || "Estudo de ponto", radius: studiedRadius, corrected });
   }
 
   const best = results ? bestIndex(results) : null;
@@ -148,7 +168,24 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
           draft={addresses.map((a) => a.point)}
           picking={picking}
           onPick={pick}
+          focus={focus}
         />
+        <form className="geo-goto" role="search" onSubmit={(e) => void goTo(e)}>
+          <input
+            type="search"
+            aria-label="Ir para no mapa"
+            placeholder="Ir para… cidade, bairro ou endereço"
+            value={goto}
+            onChange={(e) => {
+              setGoto(e.target.value);
+              setGotoError(null);
+            }}
+          />
+          <button type="submit" className="cd-btn" disabled={gotoBusy || goto.trim().length < 3}>
+            Ir
+          </button>
+          {gotoError && <p className="geo-goto-error">{gotoError}</p>}
+        </form>
         {picking !== null && (
           <div className="geo-pick-banner" role="status">
             <span className="geo-pin" style={{ background: ADDRESS_COLORS[picking] }} aria-hidden="true">
@@ -200,14 +237,10 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
         )}
         <header className="cd-head">
           <h2>Estudo de ponto</h2>
-          <p>Compare até 3 pontos: digite o endereço ou marque no mapa.</p>
+          <p>Compare até 3 pontos: marque no mapa ou digite o endereço com a cidade.</p>
         </header>
 
         <form className="cd-card geo-form" onSubmit={(e) => void submit(e)} noValidate>
-          <label className="cd-field">
-            <span>Cidade</span>
-            <input type="text" value={city} placeholder="Ex.: São José do Rio Preto - SP" onChange={(e) => setCity(e.target.value)} />
-          </label>
           {addresses.map((a, i) => (
             <div key={i} className="geo-address-row">
               <span className="geo-pin" style={{ background: ADDRESS_COLORS[i] }} aria-hidden="true">
@@ -226,7 +259,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
                   <input
                     type="text"
                     value={a.text}
-                    placeholder="Rua e número, ou marque no mapa"
+                    placeholder="Rua, número e cidade, ou marque no mapa"
                     onChange={(e) => setAddress(i, { text: e.target.value, point: null })}
                   />
                 </label>

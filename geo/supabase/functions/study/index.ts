@@ -1,8 +1,9 @@
 // Edge Function do geolocalizador: só o app chama (segredo servidor-a-servidor).
-// POST { addresses, radius, city? }            → { results }
+// POST { addresses, radius }                  → { results }  (a cidade vem de cada endereço)
 // POST { action: "feedback", key, verdict }    → { ok: true }
+// POST { action: "goto", q }                   → { place }    (caixa "Ir para…" do mapa)
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { prepareCity, runStudy, validateRequest, type StudyDeps } from "../_shared/study.ts";
+import { findPlace, prepareStudy, runStudy, validateRequest, type StudyDeps } from "../_shared/study.ts";
 import type { Feedback } from "../_shared/score.ts";
 
 const json = (status: number, body: unknown) =>
@@ -40,12 +41,6 @@ Deno.serve(async (req) => {
       .upsert({ place_key: body.key, verdict: body.verdict, updated_at: new Date().toISOString() });
     return error ? json(500, { error: "Não foi possível salvar a correção." }) : json(200, { ok: true });
   }
-
-  const invalid = validateRequest(body);
-  if (invalid) return json(400, { error: invalid });
-
-  const client = (req.headers.get("x-geo-client") ?? "").slice(0, 80);
-  if (!client) return json(400, { error: "Cliente não informado." });
 
   const deps: StudyDeps = {
     fetch,
@@ -119,8 +114,25 @@ Deno.serve(async (req) => {
     env: { tomtomKey: Deno.env.get("TOMTOM_KEY") ?? undefined, googleKey: Deno.env.get("GOOGLE_MAPS_KEY") ?? undefined },
   };
 
+  if (body?.action === "goto") {
+    if (typeof body.q !== "string" || body.q.trim().length < 3 || body.q.length > 120) return json(400, { error: "Digite uma cidade, bairro ou endereço." });
+    try {
+      const place = await findPlace(deps, body.q);
+      return place ? json(200, { place }) : json(404, { error: "Lugar não encontrado." });
+    } catch (err) {
+      console.error("goto failed", err);
+      return json(502, { error: "Busca no mapa indisponível agora." });
+    }
+  }
+
+  const invalid = validateRequest(body);
+  if (invalid) return json(400, { error: invalid });
+
+  const client = (req.headers.get("x-geo-client") ?? "").slice(0, 80);
+  if (!client) return json(400, { error: "Cliente não informado." });
+
   try {
-    const prepared = await prepareCity(body, deps);
+    const prepared = await prepareStudy(body, deps);
     // Cidade sendo preparada (ou não encontrada): responde sem gastar o limite do dia.
     if ("results" in prepared) return json(200, { results: prepared.results });
 
@@ -129,7 +141,7 @@ Deno.serve(async (req) => {
     if (quotaError) return json(500, { error: "Não foi possível montar o estudo agora. Tente de novo." });
     if (!allowed) return json(429, { error: `Limite de ${DAILY_LIMIT} estudos por dia atingido. Amanhã libera de novo.` });
 
-    return json(200, { results: await runStudy(body, deps, prepared.city) });
+    return json(200, { results: await runStudy(body, deps, prepared.located) });
   } catch (err) {
     console.error("study failed", err);
     return json(500, { error: "Não foi possível montar o estudo agora. Tente de novo." });

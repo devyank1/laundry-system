@@ -35,6 +35,8 @@ describe("geo-study", () => {
     expect(deps.callGeo).toHaveBeenCalledWith(STUDY, "company:c1");
     await handleGeoStudy(post({ action: "feedback", key: "lavanderia@1,2", verdict: "nao_existe", other: 1 }), deps);
     expect(deps.callGeo).toHaveBeenLastCalledWith({ action: "feedback", key: "lavanderia@1,2", verdict: "nao_existe" }, "company:c1");
+    await handleGeoStudy(post({ action: "goto", q: "Rio Preto", radius: 9 }), deps);
+    expect(deps.callGeo).toHaveBeenLastCalledWith({ action: "goto", q: "Rio Preto" }, "company:c1");
   });
 
   it("sem login 401; corpo inválido 400; preflight 200", async () => {

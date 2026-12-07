@@ -106,6 +106,7 @@ export function GeoStudyMap({
   draft = [],
   picking = null,
   onPick,
+  focus = null,
 }: {
   results: AddressResult[];
   radius: number;
@@ -117,6 +118,8 @@ export function GeoStudyMap({
   /** endereço sendo marcado com um clique no mapa, ou null */
   picking?: number | null;
   onPick?: (p: LatLng) => void;
+  /** caixa "Ir para…": leva o mapa até o lugar (n muda a cada busca) */
+  focus?: { lat: number; lng: number; bounds: [[number, number], [number, number]] | null; n: number } | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const lib = useRef<MapLib | null>(null);
@@ -247,6 +250,14 @@ export function GeoStudyMap({
       drafts.current.push(new maplibre.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(m));
     });
   }, [ready, draft, results]);
+
+  // Caixa "Ir para…": enquadra o lugar achado.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m || !focus) return;
+    if (focus.bounds) m.fitBounds(focus.bounds, { padding: 32, duration: 800, maxZoom: 16 });
+    else m.flyTo({ center: [focus.lng, focus.lat], zoom: 15, duration: 800 });
+  }, [ready, focus]);
 
   // Modo de marcar ponto: cursor em cruz.
   useEffect(() => {

@@ -13,6 +13,7 @@ export interface GeoStudyDeps {
 
 function pick(body: Record<string, unknown>): Record<string, unknown> {
   if (body.action === "feedback") return { action: "feedback", key: body.key, verdict: body.verdict };
+  if (body.action === "goto") return { action: "goto", q: body.q };
   const out: Record<string, unknown> = { addresses: body.addresses, radius: body.radius };
   if (body.city !== undefined) out.city = body.city;
   return out;
