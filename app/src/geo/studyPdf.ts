@@ -29,7 +29,7 @@ export function exportStudyPdf(
     }
   };
 
-  text("Estudo de ponto · Sua Lavanderia 3D", 16, true);
+  text("Geomarketing para expansão · Sua Lavanderia 3D", 16, true);
   y += 1;
   text(`${meta.city} · raio de ${meta.radius === 1000 ? "1 km" : "500 m"} · ${new Date().toLocaleDateString("pt-BR")}`, 10, false, [90, 90, 90]);
   y += 4;
@@ -83,5 +83,5 @@ export function exportStudyPdf(
   }
 
   const slug = meta.city.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  doc.save(`estudo-de-ponto-${slug || "cidade"}.pdf`);
+  doc.save(`geomarketing-${slug || "cidade"}.pdf`);
 }

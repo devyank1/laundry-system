@@ -256,7 +256,7 @@ export function App() {
             </button>
             <button type="button" aria-pressed={tab === "ponto"} onClick={() => setTab("ponto")}>
               <IconMapPin />
-              Estudo de ponto
+              Geomarketing para expansão
             </button>
           </>
         )}

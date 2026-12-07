@@ -146,7 +146,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
     if (!results) return;
     const { exportStudyPdf } = await import("../geo/studyPdf");
     const cities = [...new Set(results.flatMap((r) => (r.city ? [`${r.city.name}/${r.city.uf}`] : [])))];
-    exportStudyPdf(results, { city: cities.join(" e ") || "Estudo de ponto", radius: studiedRadius, corrected });
+    exportStudyPdf(results, { city: cities.join(" e ") || "Geomarketing para expansão", radius: studiedRadius, corrected });
   }
 
   const best = results ? bestIndex(results) : null;
@@ -155,7 +155,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
   return (
     <div
       role={onClose ? "dialog" : "region"}
-      aria-label="Estudo de ponto"
+      aria-label="Geomarketing para expansão"
       className={onClose ? "card-dialog geo-dialog geo-workspace" : "card-dialog geo-dialog geo-tab geo-workspace"}
     >
       <div className="geo-map-pane">
@@ -236,7 +236,7 @@ export function GeoStudyPanel({ onClose }: { onClose?: () => void } = {}) {
           </button>
         )}
         <header className="cd-head">
-          <h2>Estudo de ponto</h2>
+          <h2>Geomarketing para expansão</h2>
           <p>Compare até 3 pontos: marque no mapa ou digite o endereço com a cidade.</p>
         </header>
 
