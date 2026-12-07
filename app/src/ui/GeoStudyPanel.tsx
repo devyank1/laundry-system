@@ -14,7 +14,7 @@ import {
   type MapPlace,
   type Verdict,
 } from "../geo/geoStudy";
-import { ADDRESS_COLORS, GeoStudyMap, fmtPeople, type LatLng, type MapLayers } from "./GeoStudyMap";
+import { ADDRESS_COLORS, GeoStudyMap, MAP_SHOWS_GOOGLE_PLACES, fmtPeople, type LatLng, type MapLayers } from "./GeoStudyMap";
 import { IconMapPin } from "./icons";
 import "./CardDialog.css";
 import "./GeoStudyPanel.css";
@@ -475,7 +475,7 @@ function ResultCard({
                       <span className="cd-muted">
                         {fmtDist(c.dist_m)}
                         {c.reviews ? ` · ${c.reviews} avaliações` : ""}
-                        {c.onMap === false ? " · fora do mapa" : ""}
+                        {c.onMap === false && !MAP_SHOWS_GOOGLE_PLACES ? " · fora do mapa" : ""}
                       </span>
                       {c.sources.includes("google_places") && <span className="geo-google-attr">Google Maps</span>}
                     </div>

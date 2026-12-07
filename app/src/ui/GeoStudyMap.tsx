@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { AddressResult, CompetitorClass } from "../geo/geoStudy";
 
 // Mapa do estudo: MapLibre com o mapa gratuito do OpenFreeMap (sem chave).
@@ -7,13 +7,20 @@ import type { AddressResult, CompetitorClass } from "../geo/geoStudy";
 // lavanderia com um clique. A biblioteca carrega sob demanda.
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 export const ADDRESS_COLORS = ["#2563eb", "#7c3aed", "#0d9488"];
-const CLASS_COLOR: Record<CompetitorClass, string> = {
+export const CLASS_COLOR: Record<CompetitorClass, string> = {
   direto: "#dc2626",
   indireto: "#f59e0b",
   nao_confirmado: "#94a3b8",
   ignorado: "#cbd5e1",
 };
 const BRAZIL: [number, number] = [-51.9, -14.2];
+
+// Chave do Google Maps só para o navegador (trava de domínio no Google Cloud).
+// Com ela, o mapa é o do Google e pode mostrar o que só o Google achou;
+// sem ela, fica o mapa gratuito (MapLibre) e esses lugares só aparecem na lista.
+export const GOOGLE_MAPS_BROWSER_KEY: string = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ?? "";
+/** O mapa em uso pode mostrar lugares que só o Google achou (termos do Google Maps). */
+export const MAP_SHOWS_GOOGLE_PLACES = GOOGLE_MAPS_BROWSER_KEY !== "";
 
 export interface MapLayers {
   raios: boolean;
@@ -48,7 +55,7 @@ const point = (lng: number, lat: number, properties: Record<string, unknown>): F
 });
 
 /** Monta as camadas do estudo em GeoJSON (sem o mapa: testável). */
-export function studyGeoJson(results: AddressResult[], radius: number) {
+export function studyGeoJson(results: AddressResult[], radius: number, opts: { googleMap?: boolean } = {}) {
   const raios: Feature[] = [];
   const concorrentes: Feature[] = [];
   const pontos: Feature[] = [];
@@ -62,7 +69,7 @@ export function studyGeoJson(results: AddressResult[], radius: number) {
     });
     for (const c of r.competitors) {
       // Só o Google achou: os termos do Google Maps não deixam mostrar num mapa que não seja do Google.
-      if (c.class === "ignorado" || c.onMap === false || seen.has(`c${c.key}`)) continue;
+      if (c.class === "ignorado" || (c.onMap === false && !opts.googleMap) || seen.has(`c${c.key}`)) continue;
       seen.add(`c${c.key}`);
       concorrentes.push(point(c.lng, c.lat, { color: CLASS_COLOR[c.class], label: `${c.name} · ${c.dist_m} m` }));
     }
@@ -86,7 +93,7 @@ const LAYER_IDS: Record<"raios" | "concorrentes" | "pontos", string[]> = {
   pontos: ["pontos"],
 };
 
-function pinElement(n: number, color: string, label: string, onClick?: () => void) {
+export function pinElement(n: number, color: string, label: string, onClick?: () => void) {
   const el = document.createElement("button");
   el.type = "button";
   el.className = "geo-map-pin";
@@ -97,17 +104,7 @@ function pinElement(n: number, color: string, label: string, onClick?: () => voi
   return el;
 }
 
-export function GeoStudyMap({
-  results,
-  radius,
-  selected,
-  onSelect,
-  layers,
-  draft = [],
-  picking = null,
-  onPick,
-  focus = null,
-}: {
+export interface GeoStudyMapProps {
   results: AddressResult[];
   radius: number;
   selected: number | null;
@@ -120,7 +117,31 @@ export function GeoStudyMap({
   onPick?: (p: LatLng) => void;
   /** caixa "Ir para…": leva o mapa até o lugar (n muda a cada busca) */
   focus?: { lat: number; lng: number; bounds: [[number, number], [number, number]] | null; n: number } | null;
-}) {
+}
+
+const GoogleStudyMap = lazy(() => import("./GoogleStudyMap"));
+
+/** Mapa do estudo: o do Google quando há chave do navegador; senão o gratuito. */
+export function GeoStudyMap(props: GeoStudyMapProps) {
+  if (!MAP_SHOWS_GOOGLE_PLACES) return <FreeStudyMap {...props} />;
+  return (
+    <Suspense fallback={<div className="geo-map" data-testid="geo-map" />}>
+      <GoogleStudyMap {...props} apiKey={GOOGLE_MAPS_BROWSER_KEY} />
+    </Suspense>
+  );
+}
+
+function FreeStudyMap({
+  results,
+  radius,
+  selected,
+  onSelect,
+  layers,
+  draft = [],
+  picking = null,
+  onPick,
+  focus = null,
+}: GeoStudyMapProps) {
   const ref = useRef<HTMLDivElement>(null);
   const lib = useRef<MapLib | null>(null);
   const map = useRef<MapInstance | null>(null);
