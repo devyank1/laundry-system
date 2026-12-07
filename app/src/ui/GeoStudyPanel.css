@@ -854,3 +854,58 @@
     top: 116px;
   }
 }
+
+/* ---------- Mapa do Google ---------- */
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-gmap-dot,
+.geo-gmap-dot {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  line-height: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.geo-gmap-popup {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f2430;
+}
+
+.geo-maptype {
+  position: absolute;
+  top: 64px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-maptype button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-maptype button[aria-pressed="true"] {
+  background: var(--accent, #2563eb);
+  color: #fff;
+}
+
+/* Logo do Google (canto de baixo) precisa ficar visível: a legenda sobe. */
+.app div:is([role="dialog"], [role="region"]).card-dialog .geo-map-pane:has(.geo-maptype) ul.geo-map-legend {
+  bottom: 34px;
+}

@@ -43,6 +43,8 @@ describe("studyGeoJson", () => {
     // Concorrente só do Google não vai para o mapa (termos do Google Maps).
     const onlyGoogle = { ...a, competitors: [{ ...comp, key: "gpid:x", onMap: false }] } as unknown as AddressResult;
     expect(studyGeoJson([onlyGoogle], 500).concorrentes.features).toHaveLength(0);
+    // No mapa do Google, o que só o Google achou pode aparecer.
+    expect(studyGeoJson([onlyGoogle], 500, { googleMap: true }).concorrentes.features).toHaveLength(1);
     expect(g.pontos.features[0].properties).toEqual({ kind: "superior", label: "Faculdade" });
   });
 
