@@ -36,6 +36,6 @@ export async function handleGeoStudy(req: Request, deps: GeoStudyDeps): Promise<
     return reply(geo.status, geo.body);
   } catch (err) {
     console.error("geo-study failed", { reason: err instanceof Error ? err.name : "unknown" });
-    return reply(502, { error: "O estudo de ponto está indisponível agora. Tente de novo em alguns minutos." });
+    return reply(502, { error: "O Geomarketing para expansão está indisponível agora. Tente de novo em alguns minutos." });
   }
 }

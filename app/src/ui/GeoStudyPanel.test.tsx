@@ -234,7 +234,7 @@ describe("GeoStudyPanel: primeira busca numa cidade", () => {
 describe("GeoStudyPanel como aba", () => {
   it("fica na página, sem botão de fechar", () => {
     render(<GeoStudyPanel />);
-    expect(screen.getByRole("region", { name: "Estudo de ponto" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Geomarketing para expansão" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Fechar" })).not.toBeInTheDocument();
   });
